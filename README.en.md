@@ -1,7 +1,6 @@
 # Animated Knives
 
-<!-- GIF: save it as docs/demo.gif and replace the line below with: ![Demo](docs/demo.gif) -->
-> *Demo GIF coming soon.*
+![Animated knives in Minecraft: Butterfly, Bayonet, Karambit and Eclipse](docs/demo.gif)
 
 A client-side, **visual-only** mod for **Minecraft 1.8.9 (Forge)** that replaces your swords with animated 3D knives.
 In game and in the mod list it appears as **Butterfly Knife** (mod id `butterflyknife`). Current version: **2.1**.

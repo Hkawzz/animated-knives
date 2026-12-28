@@ -1,7 +1,6 @@
 # Animated Knives
 
-<!-- GIF: salve em docs/demo.gif e troque a linha abaixo por: ![Demonstração](docs/demo.gif) -->
-> *GIF de demonstração em breve.*
+![Facas animadas no Minecraft: Butterfly, Bayonet, Karambit e Eclipse](docs/demo.gif)
 
 Mod de cliente, **só visual**, para **Minecraft 1.8.9 (Forge)**, que troca suas espadas por facas 3D animadas.
 No jogo e na lista de mods ele aparece como **Butterfly Knife** (id `butterflyknife`). Versão atual: **2.1**.
