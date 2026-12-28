@@ -1,0 +1,23 @@
+{
+  "joints": [
+    {"name": "hand", "mesh": ""},
+    {"name": "palm", "parent": "hand"},
+    {"name": "forearm", "parent": "hand", "pivot": [1.7, 0.0, 4.7], "aim": [29, -25, 1], "aimTwist": 0.55},
+    {"name": "sleeve", "parent": "hand", "pivot": [1.7, 0.0, 4.7], "aim": [29, -25, 1], "aimTwist": 0.55},
+    {"name": "f0a", "parent": "hand", "pivot": [1.95, 3.02, -2.55], "axis": [0, 1, 0], "channel": "index", "gain": 86},
+    {"name": "f0b", "parent": "f0a", "pivot": [0, 0, -3.2], "axis": [0, 1, 0], "channel": "index", "gain": 88},
+    {"name": "f0c", "parent": "f0b", "pivot": [0, 0, -2.25], "axis": [0, 1, 0], "channel": "index", "gain": 58},
+    {"name": "f1a", "parent": "hand", "pivot": [1.95, 1.02, -2.55], "axis": [0, 1, 0], "channel": "middle", "gain": 86},
+    {"name": "f1b", "parent": "f1a", "pivot": [0, 0, -3.456], "axis": [0, 1, 0], "channel": "middle", "gain": 88},
+    {"name": "f1c", "parent": "f1b", "pivot": [0, 0, -2.43], "axis": [0, 1, 0], "channel": "middle", "gain": 58},
+    {"name": "f2a", "parent": "hand", "pivot": [1.95, -0.98, -2.55], "axis": [0, 1, 0], "channel": "ring", "gain": 86},
+    {"name": "f2b", "parent": "f2a", "pivot": [0, 0, -3.264], "axis": [0, 1, 0], "channel": "ring", "gain": 88},
+    {"name": "f2c", "parent": "f2b", "pivot": [0, 0, -2.295], "axis": [0, 1, 0], "channel": "ring", "gain": 58},
+    {"name": "f3a", "parent": "hand", "pivot": [1.95, -2.92, -2.55], "axis": [0, 1, 0], "channel": "pinky", "gain": 86},
+    {"name": "f3b", "parent": "f3a", "pivot": [0, 0, -2.688], "axis": [0, 1, 0], "channel": "pinky", "gain": 88},
+    {"name": "f3c", "parent": "f3b", "pivot": [0, 0, -1.89], "axis": [0, 1, 0], "channel": "pinky", "gain": 58},
+    {"name": "thumb0", "mesh": "", "parent": "hand", "pivot": [0.75, 2.75, 3.1], "rest": [2, 20, 0], "axis": [1, 0, 0], "channel": "thumb_up", "gain": 60},
+    {"name": "ta", "parent": "thumb0", "axis": [0, 1, 0], "channel": "thumb", "gain": 30},
+    {"name": "tb", "parent": "ta", "pivot": [0, 0, -3.1], "axis": [0, 1, 0], "channel": "thumb", "gain": -46}
+  ]
+}

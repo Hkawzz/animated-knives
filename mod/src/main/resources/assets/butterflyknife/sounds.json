@@ -1,0 +1,20 @@
+{
+  "eclipse.draw": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "eclipse/draw",
+        "stream": false
+      }
+    ]
+  },
+  "eclipse.inspect": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "eclipse/inspect",
+        "stream": false
+      }
+    ]
+  }
+}

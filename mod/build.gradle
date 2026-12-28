@@ -1,0 +1,55 @@
+plugins {
+    id "java"
+    id "gg.essential.loom" version "0.10.0.+"
+    id "dev.architectury.architectury-pack200" version "0.1.3"
+}
+
+group = "com.kawan"
+version = "2.1"
+
+java { toolchain.languageVersion = JavaLanguageVersion.of(8) }
+
+loom {
+    runConfigs { remove(getByName("server")) }
+    forge { pack200Provider = new dev.architectury.pack200.java.Pack200Adapter() }
+}
+
+sourceSets {
+    main { output.resourcesDir = java.classesDirectory }
+    // Ferramentas de desenvolvimento: visualizador e teste automatico. Nao entram no jar.
+    dev {
+        compileClasspath += main.output + main.compileClasspath
+        runtimeClasspath += main.output + main.runtimeClasspath
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:1.8.9"
+    mappings "de.oceanlabs.mcp:mcp_stable:22-1.8.9"
+    forge "net.minecraftforge:forge:1.8.9-11.15.1.2318-1.8.9"
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = "UTF-8" }
+processResources {
+    inputs.property "version", project.version
+    filesMatching("mcmod.info") { expand version: project.version }
+}
+tasks.withType(org.gradle.jvm.tasks.Jar).configureEach { archiveBaseName = "ButterflyKnife-1.8.9" }
+
+// Teste automatico: vira um segundo mod, so na pasta run/mods do ambiente de desenvolvimento.
+tasks.register("autotestJar", Jar) {
+    archiveBaseName = "autotest"; archiveVersion = ""; from sourceSets.dev.output; include "**/AutoTest*"
+    destinationDirectory = file((findProperty("pasta") ?: "run") + "/mods")
+}
+
+// -Ppasta=run2 usa outra pasta de jogo (para rodar partes do teste ao mesmo tempo); BK_PARTE escolhe a parte.
+// Equivale ao runClient do Loom, que nao passa na validacao do Gradle 8.  -Pautotest liga o roteiro.
+tasks.register("jogar", JavaExec) {
+    dependsOn "classes", "downloadAssets"
+    if (project.hasProperty("autotest")) dependsOn "autotestJar"
+    def rc = net.fabricmc.loom.configuration.ide.RunConfig.runConfig(project, loom.runConfigs.client)
+    def split = { x -> x instanceof Collection ? x as List : org.gradle.internal.jvm.Jvm.current() && x ? (x.toString() =~ /(?:[^\s"]+|"[^"]*")+/).collect { it.replace('"', '') } : [] }
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(8) }
+    classpath = sourceSets.main.runtimeClasspath; mainClass = rc.mainClass; workingDir = file(findProperty("pasta") ?: "run"); doFirst { workingDir.mkdirs() }
+    jvmArgs split(rc.vmArgs); args split(rc.programArgs); jvmArgs "-Xmx3G"; args "--width", "1280", "--height", "720"
+}

@@ -1,0 +1,9 @@
+{
+  "fov": 54,
+  "exposure": 1.0,
+  "contact": [0, 5, 0, 0, -7, 0],
+  "sway": 1.0,
+  "bob": 1.0,
+  "heldScale": 0.8,
+  "heldTilt": 15
+}

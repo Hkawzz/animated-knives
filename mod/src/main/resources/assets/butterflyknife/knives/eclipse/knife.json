@@ -1,0 +1,11 @@
+{
+  "name": {"pt_BR": "Eclipse", "en_US": "Eclipse"},
+  "held": {"pos": [0.2, -4.6, -2.2], "rot": [0, 90, 0]},
+  "joints": [
+    {"name": "knife", "mesh": "", "parent": "hand", "pivot": [0.42, 4.06, -2.85], "rest": [0, -90, 180]},
+    {"name": "spin", "mesh": "", "parent": "knife", "hinge": [0, 0, 0], "axis": [0, 0, 1], "channel": "spin"},
+    {"name": "blade", "parent": "spin"},
+    {"name": "guard", "parent": "spin"},
+    {"name": "grip", "parent": "spin"}
+  ]
+}

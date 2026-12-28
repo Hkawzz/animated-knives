@@ -1,0 +1,103 @@
+#version 120
+// Metal/rugosidade com ambiente pre-filtrado, luz do mundo (lightmap do jogo) e sombra de contato.
+varying vec3 vPos, vNormal;
+varying vec2 vUv;
+uniform sampler2D uColor, uMaterial, uNormal, uEnv, uLightmap;
+uniform mat3 uViewToWorld;
+uniform vec2 uLight;
+uniform vec3 uTint, uCapA, uCapB;
+uniform float uExposure, uGrip;
+uniform int uMode;                 // 0 faca, 1 pele, 2 pele + camada externa, 3 manga (com recorte)
+
+#ifdef GLOW                        // so para facas com effects.json
+uniform sampler2D uGlow;           // R linha de energia, G posicao do anel (0) a ponta (1), B luz que cai no metal
+uniform vec4 uFx;                  // brilho, posicao da onda, forca da onda, pulsacao
+uniform float uPhase;
+uniform vec3 uFrom, uTo;
+#endif
+
+const float PI = 3.14159265;
+
+vec3 strip(vec2 uv, float s) {
+    float v = (s + clamp(uv.y, 0.5 / 128.0, 1.0 - 0.5 / 128.0)) / 6.0;
+    return pow(texture2D(uEnv, vec2(uv.x, v)).rgb, vec3(2.4)) * 8.0;
+}
+
+vec2 dirUv(vec3 d) { return vec2(atan(d.x, d.z) / (2.0 * PI), acos(clamp(d.y, -1.0, 1.0)) / PI); }
+
+vec3 envSpec(vec3 d, float rough) {
+    float l = clamp(rough * 5.0, 0.0, 4.0), f = floor(l);
+    vec2 uv = dirUv(d);
+    return mix(strip(uv, f), strip(uv, min(f + 1.0, 4.0)), l - f);
+}
+
+float capsule(vec3 p) {
+    vec3 ab = uCapB - uCapA;
+    float t = clamp(dot(p - uCapA, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);
+    return length(p - uCapA - ab * t);
+}
+
+void main() {
+    vec3 N = normalize(vNormal), V = normalize(-vPos), base;
+    float ao = 1.0, rough = 0.78, metal = 0.0, d = capsule(vPos);
+    if (uMode == 0) {
+        base = texture2D(uColor, vUv).rgb;
+        vec3 m = texture2D(uMaterial, vUv).rgb;
+        ao = m.r; rough = m.g; metal = m.b;
+        vec3 dp1 = dFdx(vPos), dp2 = dFdy(vPos);
+        vec2 du1 = dFdx(vUv), du2 = dFdy(vUv);
+        vec3 p2 = cross(dp2, N), p1 = cross(N, dp1);
+        vec3 T = p2 * du1.x + p1 * du2.x, B = p2 * du1.y + p1 * du2.y;
+        float k = max(dot(T, T), dot(B, B));
+        vec3 n = texture2D(uNormal, vUv).xyz * 2.0 - 1.0;
+        if (k > 1e-20) N = normalize((T * n.x + B * n.y) * inversesqrt(k) + N * n.z);
+        ao *= mix(1.0, smoothstep(0.6, 4.6, d), 0.62 * uGrip);
+    } else {
+        vec4 c = texture2D(uColor, vUv);
+        if (uMode == 3 && c.a < 0.5) discard;
+        if (uMode == 2) { vec4 o = texture2D(uColor, vUv + vec2(0.0, 0.25)); c.rgb = mix(c.rgb, o.rgb, step(0.5, o.a)); }
+        base = c.rgb;
+        ao *= mix(1.0, smoothstep(0.5, 2.7, d), 0.60);
+    }
+    base = pow(base * uTint, vec3(2.2));
+    float nv = clamp(dot(N, V), 0.001, 1.0);
+    // brilho especular suavizado onde a normal varia dentro do pixel
+    vec3 dn = fwidth(N); rough = clamp(sqrt(rough * rough + min(dot(dn, dn) * 0.35, 0.16)), 0.05, 1.0);
+    vec3 f0 = mix(vec3(0.04), base, metal);
+    vec4 r = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+    float a004 = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
+    vec2 ab = vec2(-1.04, 1.04) * a004 + r.zw;
+    vec3 Nw = uViewToWorld * N, R = uViewToWorld * reflect(-V, N);
+    float so = clamp(pow(nv + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao, 0.0, 1.0);
+    vec3 diff = base * (1.0 - metal) * strip(dirUv(Nw), 5.0) * ao;
+    // rebatedores presos a camera: dao ao metal as faixas claras e escuras de uma foto de estudio
+    vec3 Rv = reflect(-V, N); float w = 0.10 + rough * 0.9;
+    float softbox = smoothstep(-w, w, Rv.y - 0.30 + Rv.x * 0.35) * smoothstep(-w, w, 0.86 - Rv.y) + 0.6 * smoothstep(-w, w, Rv.x - 0.55) * smoothstep(-w, w, 0.25 - Rv.y);
+    vec3 refl = envSpec(R, rough) * mix(1.0, 0.62, metal) + vec3(1.35, 1.34, 1.30) * softbox * metal;
+    vec3 spec = refl * (f0 * ab.x + ab.y) * so;
+    // luz principal, presa a camera: garante leitura do volume em qualquer direcao
+    vec3 L = normalize(vec3(-0.45, 0.80, 0.42)), H = normalize(L + V);
+    float nl = max(dot(N, L), 0.0), nh = max(dot(N, H), 0.0), a2 = rough * rough * rough * rough;
+    float D = a2 / (PI * pow(nh * nh * (a2 - 1.0) + 1.0, 2.0) + 1e-5);
+    float kk = rough * rough * 0.5, G = 0.25 / ((nl * (1.0 - kk) + kk) * (nv * (1.0 - kk) + kk));
+    vec3 F = f0 + (1.0 - f0) * pow(1.0 - max(dot(V, H), 0.0), 5.0);
+    float shade = mix(0.35, 1.0, ao);
+    diff += base * (1.0 - metal) * nl * 0.55 * shade;
+    spec += min(F * D * G, vec3(6.0)) * nl * 1.1 * shade;
+    vec3 light = pow(texture2D(uLightmap, uLight).rgb, vec3(2.0));
+    vec3 c = (diff + spec) * light * uExposure;
+    if (uMode != 0) {                  // pele e manga: cor fiel a skin, so com sombreado (sem estourar)
+        float s = (dot(strip(dirUv(Nw), 5.0), vec3(0.3, 0.6, 0.1)) * ao + nl * 0.55 * shade) * uExposure;
+        c = base * light * 1.02 * (1.0 - exp(-1.5 * s)) + spec * light * 0.25;
+        gl_FragColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+        return;
+    }
+#ifdef GLOW
+    vec3 g = texture2D(uGlow, vUv).rgb;
+    float lit = uFx.x * mix(1.0, smoothstep(0.06, -0.06, g.g - uFx.y), uFx.z) * (1.0 + uFx.w * sin(uPhase - 2.6 * g.g));
+    float front = (g.g - uFx.y) / 0.075; lit += 2.4 * uFx.z * exp(-front * front);
+    c += pow(mix(uFrom, uTo, g.g), vec3(2.2)) * (g.r * 2.0 + g.b * 0.16) * lit;
+#endif
+    c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);
+    gl_FragColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+}

@@ -1,0 +1,11 @@
+{
+  "name": {"pt_BR": "Butterfly Knife", "en_US": "Butterfly Knife"},
+  "joints": [
+    {"name": "knife", "mesh": "", "parent": "hand", "pivot": [-0.1, 5.3, -0.1], "rest": [0, 90, 0]},
+    {"name": "spin", "mesh": "", "parent": "knife", "hinge": [-0.62, -1.6, 0], "axis": [0, 0, 1], "channel": "spin"},
+    {"name": "handle_a", "parent": "spin"},
+    {"name": "blade", "parent": "handle_a", "hinge": [-0.62, 0, 0], "axis": [0, 0, 1], "channel": "a"},
+    {"name": "handle_b", "parent": "blade", "hinge": [0.62, 0, 0], "axis": [0, 0, 1], "channel": "b"},
+    {"name": "latch", "parent": "handle_b", "hinge": [0.62, -12.42, 0], "axis": [0, 0, 1], "channel": "latch"}
+  ]
+}

@@ -1,0 +1,48 @@
+# Portable tools (JDK, Gradle, Blender) and backups
+/ferramentas/
+/backup/
+
+# Development game, build output and caches
+/mod/run*/
+/mod/build/
+/mod/bin/
+.gradle/
+/arte/cache/
+__pycache__/
+*.pyc
+
+# IDE files (they contain absolute paths)
+.vscode/
+.idea/
+*.iml
+.project
+.classpath
+.settings/
+
+# Logs and temporary files
+*.log
+logs/
+crash-reports/
+hs_err_pid*
+*.tmp
+*.bak
+
+# Built mod files are published in Releases; only the Gradle wrapper is kept
+*.jar
+!/mod/gradle/wrapper/gradle-wrapper.jar
+
+# Personal: test skin, review images that show it, local notes
+/arte/skin_teste.png
+/revisao/
+/RELATORIO.md
+/LEIA-ME.md
+
+# Secrets, just in case
+.env*
+*.pem
+*.key
+
+# System
+Thumbs.db
+desktop.ini
+.DS_Store

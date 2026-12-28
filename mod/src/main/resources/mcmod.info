@@ -1,0 +1,9 @@
+[{
+  "modid": "butterflyknife",
+  "name": "Butterfly Knife",
+  "description": "Mod visual, somente no cliente: em primeira pessoa as espadas viram facas 3D animadas. F inspeciona, V troca de faca, G troca a skin.",
+  "version": "${version}",
+  "mcversion": "1.8.9",
+  "authorList": ["Kawan"],
+  "credits": "Modelos, texturas e animacoes originais, gerados por script (pasta arte)."
+}]
