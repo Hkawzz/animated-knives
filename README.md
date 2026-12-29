@@ -24,10 +24,65 @@ No jogo e na lista de mods ele aparece como **Butterfly Knife** (id `butterflykn
 
 | Faca | Skins |
 |---|---|
-| Butterfly Knife | Aço Padrão, Degradê, Aço Damasco, Preto Fosco, Vermelho Metálico, Azul Metálico, Verde Esmeralda, Roxo Galáxia, Dourado, Aço Temperado, Marmorizado, Rosa Fumê, Viúva Negra |
-| Bayonet | Aço Padrão, Degradê, Aço Damasco, Preto Fosco, Vermelho Metálico, Azul Metálico, Verde Esmeralda, Roxo Galáxia, Dourado, Aço Temperado, Marmorizado, Rosa Fumê, Viúva Negra |
-| Karambit | Aço Padrão, Degradê, Aço Damasco, Preto Fosco, Vermelho Metálico, Azul Metálico, Verde Esmeralda, Roxo Galáxia, Dourado, Aço Temperado, Marmorizado, Rosa Fumê, Viúva Negra |
+| Butterfly Knife, Bayonet e Karambit | as 13 abaixo, em cada uma |
 | Eclipse | Eclipse (skin única, com efeitos e sons) |
+
+**As 13 skins:** Aço Padrão, Degradê, Aço Damasco, Preto Fosco, Vermelho Metálico, Azul Metálico, Verde Esmeralda, Roxo Galáxia, Dourado, Aço Temperado, Marmorizado, Rosa Fumê e Viúva Negra.
+
+## Luvas
+
+| Modelos | Cores |
+|---|---|
+| Luva Esportiva, Luva de Motociclista, Faixas de Mão ou sem luvas | Vermelho, Branco, Preto e Azul |
+
+Funcionam com todas as facas. A escolha fica salva.
+
+## Kill Counter
+
+Um módulo eletrônico preso à faca, com visor aceso de seis dígitos. Você vê o número inspecionando a faca (**F**).
+
+- **Cada faca tem o seu total.** Trocar de skin não muda o número, e ele continua salvo ao fechar o jogo.
+- Conta só os **seus** abates em que a vítima levou um golpe seu **com espada** nos 10 segundos anteriores. Vale para a faca do último golpe.
+- A tecla **ponto** abre as opções: ligar, desligar, ver os totais e zerar, com confirmação.
+
+**O contador depende das mensagens de cada servidor.** Ele só lê o chat que já aparece para você e não envia nada. De fábrica, reconhece frases em português como estas:
+
+```
+Fulano morreu para Beltrano.
+Fulano morreu no void para Beltrano. KILL FINAL!
+Fulano foi jogado no void por Beltrano. PRIMEIRA KILL!
+```
+
+Em servidores com outras frases, ele não conta até você adicionar o padrão.
+
+### Adicionar um padrão
+
+1. Feche o jogo e abra `config/butterflyknife-kills.json`, na pasta `.minecraft`.
+2. Acrescente um bloco em `servers`. Este exemplo é para um servidor que escreve `Fulano was killed by Beltrano.`:
+
+```json
+{
+  "servers": [
+    {
+      "host": "exemplo.com", "victim": 1, "killer": 2,
+      "patterns": [
+        "^(\\w{3,16}) was killed by (\\w{3,16})\\.$"
+      ]
+    },
+    {
+      "host": "*", "victim": 1, "killer": 2,
+      "patterns": [ "deixe aqui o padrão que já veio no arquivo" ]
+    }
+  ]
+}
+```
+
+- `host`: o endereço do servidor. `exemplo.com` também vale para `jogar.exemplo.com`. `*` vale para todos os que não têm bloco próprio.
+- `patterns`: expressões regulares do Java. A **linha inteira** precisa casar, sem os códigos de cor. No JSON, cada `\` vira `\\`.
+- `victim` e `killer`: qual grupo entre parênteses é quem morreu e qual é quem matou.
+- Use `\\w{3,16}` para os nicks, e não `.*`: assim uma frase digitada por outro jogador no chat não conta.
+
+3. Abra o jogo. Se a frase for reconhecida mas o abate não contar por falta de golpe recente, isso aparece no log. Para registrar as frases com "morreu" que nenhum padrão reconheceu, ligue **Registrar mensagens desconhecidas** nas opções do contador.
 
 ## Teclas
 
@@ -74,10 +129,13 @@ As escolhas ficam em `config/butterflyknife.properties`, dentro de `.minecraft` 
 | `effects` | `false` desliga os efeitos da Eclipse |
 | `sounds` | `false` desliga os sons da Eclipse |
 | `counter` | `false` desliga o Kill Counter |
+| `counterDebug` | `true` registra no log frases de abate não reconhecidas |
+| `knife` | `butterfly`, `bayonet`, `karambit` ou `eclipse` |
+| `skin.butterfly`, `skin.bayonet`, `skin.karambit` | nome da pasta da skin |
+| `glove` | `none`, `sport`, `moto` ou `wraps` |
+| `gloveColor` | `red`, `white`, `black` ou `blue` |
 
-### Kill Counter em outros servidores
-
-As frases de abate ficam em `config/butterflyknife-kills.json`, uma lista de padrões por servidor. O padrão inicial reconhece `Fulano morreu para Beltrano.` e variações. Um abate só conta se a linha inteira casar, se o autor for você e se a vítima levou um golpe seu com espada nos últimos 10 segundos. Os totais ficam em `config/butterflyknife-kills.properties`.
+As quatro últimas linhas mudam sozinhas quando você usa as teclas. Os totais do Kill Counter ficam em `config/butterflyknife-kills.properties`.
 
 ## Problemas conhecidos
 
@@ -85,10 +143,12 @@ As frases de abate ficam em `config/butterflyknife-kills.json`, uma lista de pad
 - Em terceira pessoa a faca é maior que o real e não tem inspeção nem efeitos.
 - Sem luvas, os dedos são em blocos.
 - As luvas só aparecem em primeira pessoa.
+- O Kill Counter só conta em servidores com frases conhecidas (veja [Kill Counter](#kill-counter)).
+- No saque da Butterfly, a luva encosta de leve no cabo por um instante.
 - No segundo ataque da Bayonet, o antebraço cobre boa parte da lâmina.
 - Na Karambit, a mão cobre quase todo o cabo na pose parada.
 - A luz da Eclipse não ilumina a mão nem o cenário.
-- Não testado: shaderpacks do OptiFine, resource packs que mudam a espada (CIT), placas AMD e Intel, e o Forge comum fora do ambiente de desenvolvimento.
+- Não testado: shaderpacks do OptiFine, resource packs que mudam a espada (CIT), placas AMD e Intel, e o Forge comum fora do ambiente de desenvolvimento. O FPS da 2.2 também não foi comparado com o da 2.1.
 
 ## Regras dos servidores
 

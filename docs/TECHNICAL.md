@@ -1,8 +1,8 @@
-# Notas técnicas: Butterfly Knife 2.2
+# Notas técnicas: Butterfly Knife 2.2.1
 
 Mod só visual, de cliente, para Forge 1.8.9 (modid `butterflyknife`).
 
-**Resumo:** quatro facas (Butterfly, Bayonet, Karambit e Eclipse), seis animações por faca, primeira e terceira pessoa. A Eclipse tem brilho, rastro, partículas, halo e som próprios.
+**Resumo:** quatro facas (Butterfly, Bayonet, Karambit e Eclipse), seis animações por faca, primeira e terceira pessoa. A Eclipse tem brilho, rastro, partículas, halo e som próprios. A 2.2 trouxe luvas, Kill Counter e oito skins novas (seção 9).
 
 ## 1. Estrutura
 
@@ -13,7 +13,12 @@ Mod só visual, de cliente, para Forge 1.8.9 (modid `butterflyknife`).
 │  ├─ build_models.py  build_textures.py  build_data.py
 │  ├─ build_anims.py                animações da Karambit e da Eclipse
 │  ├─ build_effects.py              effects.json e sons da Eclipse
-│  └─ rig.py  check_hand.py         confere dedos e centro do anel
+│  ├─ rig.py  check_hand.py         confere dedos e centro do anel
+│  ├─ glovedefs.py  glovelib.py  build_gloves.py  build_glove_textures.py  build_glove_data.py
+│  ├─ fit_gloves.py  check_gloves.py  ajusta e confere os dedos com luva
+│  ├─ build_counter.py              módulo do Kill Counter
+│  ├─ build_skins.py                skins em camadas (6 a 13)
+│  └─ optimize_png.py  Espreme.java  compactam os PNGs; Junta.java monta folhas de revisão
 └─ mod/
    ├─ build.gradle, settings.gradle, gradle.properties
    ├─ gradlew, gradlew.bat, gradle/ Gradle Wrapper
@@ -36,6 +41,7 @@ Ficam fora do repositório: `ferramentas/` (JDK 8 e 17, Gradle e Blender portát
 | `HeldKnife` | Faca na mão do próprio jogador em terceira pessoa e no boneco do inventário. |
 | `SwordModel` | Envolve o modelo da espada para escondê-la no Forge comum. |
 | `Settings` | Lê e grava as escolhas. |
+| `CounterScreen` | Tela de opções do Kill Counter. |
 
 ### Classes do motor (`core/`, sem dependência do Minecraft)
 
@@ -49,9 +55,11 @@ Ficam fora do repositório: `ferramentas/` (JDK 8 e 17, Gradle e Blender portát
 | `Animator` | Decide qual animação toca e faz as transições. |
 | `Gfx` | Todo o desenho em OpenGL. |
 | `Effects` | Lê o `effects.json` e calcula rastro, partículas e halo. |
+| `GloveDef` | Uma luva: malha, pesos e cores. |
+| `KillCounter` | Lê as mensagens de abate, guarda os golpes e os totais. |
 | `Obj`, `M`, `Source` | Leitor de OBJ, matemática e origem dos arquivos. |
 
-`dev/AutoTest` é o roteiro de testes dentro do jogo; `dev/Viewer` é o visualizador do `ver.ps1`.
+`dev/AutoTest` é o roteiro de testes dentro do jogo; `dev/Viewer` é o visualizador do `ver.ps1`; `dev/CounterTest` testa o contador sem abrir o jogo.
 
 ### Arquivos de dados (`assets/butterflyknife/`)
 
@@ -69,6 +77,9 @@ Ficam fora do repositório: `ferramentas/` (JDK 8 e 17, Gradle e Blender portát
 | `knives/<faca>/animations.json` | Animações. |
 | `knives/<faca>/skins.json`, `skins/<skin>/` | Lista de skins; cor, material e nome de cada uma. |
 | `knives/<faca>/effects.json` | Opcional: efeitos e sons. Só a Eclipse tem. |
+| `knives/<faca>/detail.png` | Escovado (R), desgaste das quinas (G) e sombra (B), comuns às skins da faca. |
+| `knives/<faca>/counter.json` | Peça e posição do Kill Counter. |
+| `gloves/`, `counter/` | Luvas e módulo do contador (seção 9). |
 | `skins/<skin>/glow.png` | Opcional: desenho das linhas de energia. |
 | `lang/` | Nomes das teclas em pt_BR e en_US. |
 
@@ -265,7 +276,11 @@ As escolhas são gravadas a cada troca em `config/butterflyknife.properties`, na
 | Chave | Valores |
 |---|---|
 | `knife` | `butterfly`, `bayonet`, `karambit` ou `eclipse` |
-| `skin.butterfly`, `skin.bayonet`, `skin.karambit` | `steel`, `fade`, `damascus`, `matte_black`, `red_metallic` |
+| `skin.butterfly`, `skin.bayonet`, `skin.karambit` | `steel`, `fade`, `damascus`, `matte_black`, `red_metallic`, `deep_blue`, `emerald`, `galaxy`, `gold`, `tempered`, `marble`, `smoke_pink`, `widow` |
+| `glove` | `none`, `sport`, `moto` ou `wraps` |
+| `gloveColor` | `red`, `white`, `black` ou `blue` |
+| `counter` | `false` desliga o Kill Counter (padrão `true`) |
+| `counterDebug` | `true` registra no log linhas com "morreu" não reconhecidas (padrão `false`) |
 | `msaa` | 0, 2, 4 ou 8 (padrão 4) |
 | `arm` | `false` esconde o braço (padrão `true`) |
 | `effects` | `false` desliga brilho, rastro, partículas e halo (padrão `true`) |
@@ -293,9 +308,11 @@ Com o JDK 17 em `JAVA_HOME` e um JDK 8 instalado, na pasta `mod`:
 - Resultado: `mod/build/libs/ButterflyKnife-1.8.9-2.2.1.jar` (99 MB). O arquivo `-dev` não serve para jogar.
 - Se o Gradle não achar o JDK 8, informe a pasta: `"-Porg.gradle.java.installations.paths=<pasta do JDK 8>"`.
 - O SHA-256 muda a cada compilação, porque o jar guarda data e hora. Para comparar dois jars, compare o conteúdo dos arquivos internos.
-- Teste automático no jogo: `.\gradlew.bat jogar "-Pautotest"`. A variável `BK_PARTE` escolhe uma parte: 1 geral, 2 efeitos e sons, 4 imagens das facas novas, 3 FPS. As partes 1, 2 e 4 podem rodar juntas com `"-Ppasta=run2"`, `run4` etc.; a 3 deve rodar sozinha. `BK_LUNAR=2` imita o Lunar. A tarefa `jogar` substitui o `runClient`, que não funciona no Gradle 8.
+- Teste automático no jogo: `.\gradlew.bat jogar "-Pautotest"`. A variável `BK_PARTE` escolhe uma parte: 1 geral, 2 efeitos e sons, 4 imagens das facas novas, 5 luvas, skins, contador e menu, 6 imagens de luvas e contador, 3 FPS. As partes 1, 2 e 4 podem rodar juntas com `"-Ppasta=run2"`, `run4` etc.; a 3 deve rodar sozinha. `BK_LUNAR=2` imita o Lunar. A tarefa `jogar` substitui o `runClient`, que não funciona no Gradle 8.
 
 ## 7. Testes, limites e problemas
+
+Esta seção registra a 2.1; os testes da 2.2 estão na seção 9.
 
 ### Testado no Minecraft de desenvolvimento
 Todas as partes do roteiro terminaram sem falhas na 2.1, usando o modelo original da espada para imitar o pior caso do Lunar:
@@ -353,9 +370,8 @@ Medido na 2.1 com um só jogo aberto, na mesma cena, em ordem de ida e volta, co
 Diferenças de 1% a 3% são menores que a variação entre medições iguais, então as quatro facas empatam. O launcher do Lunar estava aberto em segundo plano, sem jogo. O FPS no Lunar nunca foi medido.
 
 ### Não testado
-- O FPS da 2.1 no Lunar.
+- O FPS no Lunar.
 - Os sons, de ouvido: o teste só confirma que tocam e param.
-- Partida real de Bed Wars.
 - Shaderpacks do OptiFine.
 - Resource packs que mudam a espada (CIT) e packs com facas ou skins novas.
 - Teclas físicas no roteiro automático: ele chama as funções direto.
@@ -409,15 +425,16 @@ O mod usa em tempo de execução bibliotecas que já vêm com o jogo (LWJGL, Gso
 
 ### Skins novas
 - São 13 por faca. As oito novas são em camadas: `skin.json` traz `layer` (`brush`, `wear`, `coat`, `bump`), e o escovado, o desgaste das quinas e a sombra vêm do `detail.png` da faca. Em `color.png`, alfa menor que 1 acende o ponto; `material.png` guarda altura (R), aspereza (G) e metal (B).
-- Aço Temperado, Marmorizado, Rosa Fumê e Viúva Negra entraram no lugar de Branco Gelo, Rosa Neon, Lava e Camuflagem Digital, a pedido do usuário, para lembrar mais os acabamentos de faca do CS2. Só o tipo de acabamento serviu de referência; desenhos e nomes são próprios.
+- Aço Temperado, Marmorizado, Rosa Fumê e Viúva Negra substituíram Branco Gelo, Rosa Neon, Lava e Camuflagem Digital durante o desenvolvimento, para lembrar mais os acabamentos de faca do CS2. Só o tipo de acabamento serviu de referência; desenhos e nomes são próprios.
 - Nas cinco antigas, `"shade": "detail"` indica que a sombra, igual em todas, também vem do `detail.png`.
 - Os PNGs antigos foram regravados com arredondamento de até 2 níveis em 255 na cor (`arte/optimize_png.py`).
 
 ### Testes da 2.2
 - No Minecraft de desenvolvimento, imitando o Lunar: geral 23 de 23, efeitos e sons 25 de 25, luvas, skins, contador e menu 36 de 36, galeria 3 de 3. Depois disso as texturas foram compactadas, a sombra passou a ser compartilhada e a versão mudou; esses arquivos finais só passaram pela parte de FPS (3 de 3, sem erro, com as quatro facas) e pelo visualizador. **Falta repetir as partes 1, 2, 4, 5 e 6 com eles.**
 - `CounterTest`: 47 de 47, incluindo mensagem forjada, abate de outro jogador, janela de 10 s e arquivo corrompido.
-- **2.2.1:** o primeiro abate real no Lunar não contou, porque a mensagem terminava em "PRIMEIRA KILL FINAL!". O padrão agora aceita esse final, "PRIMEIRA KILL!", "foi jogado no void por" e nick com símbolo colado; reconheceu as 466 mensagens de abate dos logs do usuário. O arquivo de padrões antigo é atualizado sozinho, e um abate seu que não contar deixa o motivo no log.
+- **2.2.1:** o primeiro abate real no Lunar não contou, porque a mensagem terminava em "PRIMEIRA KILL FINAL!". O padrão agora aceita esse final, "PRIMEIRA KILL!", "foi jogado no void por" e nick com símbolo colado; reconheceu as 466 mensagens de abate reais usadas na conferência. O arquivo de padrões antigo é atualizado sozinho, e um abate seu que não contar deixa o motivo no log.
 - Skins antigas e Eclipse comparadas com a 2.1 no visualizador: diferença média de 1 nível em 255; no máximo 186 de 1,8 milhão de pixels passam de 8 níveis.
 - Dedos com luva (`check_gloves.py`): na maioria até 0,3 cm de contato; até 0,75 cm em um quadro rápido do saque da Butterfly.
-- **FPS não comparado:** a medição de 29/12/2026 foi feita com o CS2 aberto usando a placa de vídeo e não vale. Repetir a parte 3 na 2.1 e na 2.2 com outros jogos fechados; `BK_LUVA=1` mede com luvas.
-- Não verificado: a 2.2 no Lunar, a leitura do golpe ali e um abate real em servidor.
+- **FPS não comparado:** a única medição foi feita com outro jogo usando a placa de vídeo e não vale. Repetir a parte 3 na 2.1 e na 2.2 com outros jogos fechados; `BK_LUVA=1` mede com luvas.
+- No Lunar Client, em partida real, a 2.2.1 foi usada e o Kill Counter contou um abate com espada.
+- Não verificado: servidores com outras frases de abate, e as luvas e skins em outras placas de vídeo.
