@@ -39,11 +39,14 @@ public final class Gfx {
         public float[] viewToWorld = {1,0,0, 0,1,0, 0,0,1};
         public int lightmapTex, skinTex; public float lightU = .97f, lightV = .97f;
         public boolean slim, showArm = true, showSleeve = true; public float r = 1, g = 1, b = 1;
+        public GloveDef glove; public GloveDef.Tint tint;                   // null = mao sem luva
         public boolean effects = true; public double time; public Effects.Trail trail;
     }
 
-    private static final class Mesh { int vbo; final Map<String, int[]> parts = new HashMap<String, int[]>(); }
-    private static final class Skin { int color, material, normal, glow, total = 3; Library.Image[] img; Future<Library.Image[]> job; int step; boolean failed; }
+    private static final class Mesh { int vbo, count; final Map<String, int[]> parts = new HashMap<String, int[]>(); }
+    private static final class Tex { int id, refs; }
+    /** Conjunto de texturas de uma skin ou luva. Mapas iguais em varios conjuntos ocupam a placa de video uma vez so. */
+    private static final class Skin { String[] path; Tex[] tex; Library.Image[] img; Future<Library.Image[]> job; int step; boolean failed; int id(int i) { return tex[i] == null ? 0 : tex[i].id; } boolean done() { return job == null && !failed && step == path.length; } }
 
     private final ExecutorService io = Executors.newSingleThreadExecutor(new ThreadFactory() {
         public Thread newThread(Runnable r) { Thread t = new Thread(r, "ButterflyKnife-Texturas"); t.setDaemon(true); return t; }
@@ -53,7 +56,8 @@ public final class Gfx {
     private final Library lib; private final Source src; private final int wantedSamples;
     private final Map<String, Mesh> meshes = new HashMap<String, Mesh>(); private Mesh armClassic, armSlim;
     private final Map<String, Skin> skins = new LinkedHashMap<String, Skin>(8, .75f, true);
-    private int prog, glowProg, fxProg, fxVbo, blit, quad, env, fboMs, fboTex, rbColor, rbDepth, tex, fw, fh, white;
+    private final Map<String, Skin> gloveSkins = new LinkedHashMap<String, Skin>(4, .75f, true); private final Map<String, Tex> textures = new HashMap<String, Tex>(); private final Map<String, Mesh> gloveMeshes = new HashMap<String, Mesh>(); private final FloatBuffer bones = BufferUtils.createFloatBuffer(16 * GloveDef.MAX_BONES);
+    private int gloveProg, prog, glowProg, fxProg, fxVbo, blit, quad, env, fboMs, fboTex, rbColor, rbDepth, tex, fw, fh, white;
     private final Map<Integer, Map<String, Integer>> unis = new HashMap<Integer, Map<String, Integer>>(); private Map<String, Integer> uni; private int using; private boolean ready;
     private final FloatBuffer fxBuf = BufferUtils.createFloatBuffer(Effects.MAX_VERTS * Effects.STRIDE);
     public float fov = 54, exposure = 1;
@@ -75,8 +79,12 @@ public final class Gfx {
         quad = GL15.glGenBuffers(); GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, quad);
         FloatBuffer q = BufferUtils.createFloatBuffer(18); q.put(new float[] {-1,-1,0, 1,-1,0, 1,1,0, -1,-1,0, 1,1,0, -1,1,0}); q.flip();
         GL15.glBufferData(GL15.GL_ARRAY_BUFFER, q, GL15.GL_STATIC_DRAW);
-        armClassic = upload(lib.armClassic); armSlim = upload(lib.armSlim);
-        for (KnifeDef k : lib.knives.values()) meshes.put(k.id, upload(k.mesh));
+        armClassic = upload(lib.armClassic, 8); armSlim = upload(lib.armSlim, 8);
+        for (KnifeDef k : lib.knives.values()) meshes.put(k.id, upload(k.mesh, 8));
+        if (!lib.gloves.isEmpty()) {
+            gloveProg = program(lib.vsh.replaceFirst("#version 120", "#version 120\n#define SKIN"), lib.fsh.replaceFirst("#version 120", "#version 120\n#define GLOVE"));
+            for (GloveDef g : lib.gloves.values()) gloveMeshes.put(g.id, upload(g.mesh, GloveDef.STRIDE));
+        }
         env = texture(lib.env, false);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
         Library.Image w = new Library.Image(); w.w = w.h = 1; w.rgba = BufferUtils.createByteBuffer(4); w.rgba.putInt(-1); w.rgba.flip(); white = texture(w, false);
@@ -84,13 +92,13 @@ public final class Gfx {
         ready = true;
     }
 
-    private static Mesh upload(Map<String, float[]> parts) {
+    private static Mesh upload(Map<String, float[]> parts, int stride) {
         Mesh m = new Mesh(); int n = 0; for (float[] f : parts.values()) n += f.length;
         FloatBuffer b = BufferUtils.createFloatBuffer(n); int at = 0;
         for (Map.Entry<String, float[]> e : parts.entrySet()) {
-            b.put(e.getValue()); m.parts.put(e.getKey(), new int[] {at / 8, e.getValue().length / 8}); at += e.getValue().length;
+            b.put(e.getValue()); m.parts.put(e.getKey(), new int[] {at / stride, e.getValue().length / stride}); at += e.getValue().length;
         }
-        b.flip(); m.vbo = GL15.glGenBuffers(); GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, m.vbo);
+        m.count = n / stride; b.flip(); m.vbo = GL15.glGenBuffers(); GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, m.vbo);
         GL15.glBufferData(GL15.GL_ARRAY_BUFFER, b, GL15.GL_STATIC_DRAW); return m;
     }
 
@@ -113,7 +121,7 @@ public final class Gfx {
     private static int program(String v, String f) {
         int p = GL20.glCreateProgram(), a = shader(GL20.GL_VERTEX_SHADER, v), b = shader(GL20.GL_FRAGMENT_SHADER, f);
         GL20.glAttachShader(p, a); GL20.glAttachShader(p, b);
-        GL20.glBindAttribLocation(p, 0, "aPos"); GL20.glBindAttribLocation(p, 1, "aNormal"); GL20.glBindAttribLocation(p, 2, "aUv");
+        GL20.glBindAttribLocation(p, 0, "aPos"); GL20.glBindAttribLocation(p, 1, "aNormal"); GL20.glBindAttribLocation(p, 2, "aUv"); GL20.glBindAttribLocation(p, 3, "aBones"); GL20.glBindAttribLocation(p, 4, "aWeights");
         GL20.glLinkProgram(p); GL20.glDeleteShader(a); GL20.glDeleteShader(b);
         if (GL20.glGetProgrami(p, GL20.GL_LINK_STATUS) == 0) throw new IllegalStateException("link: " + GL20.glGetProgramInfoLog(p, 4096));
         return p;
@@ -126,17 +134,27 @@ public final class Gfx {
     }
 
     /** Prepara a skin aos poucos: leitura em outra thread, um envio por quadro. true quando puder desenhar. */
-    public boolean prepare(final KnifeDef k, String skin) {
-        String key = k.id + "/" + skin; Skin s = skins.get(key);
+    public boolean prepare(KnifeDef k, String skin) {
+        String dir = "knives/" + k.id + "/skins/" + skin + "/";
+        return prepare(skins, 3, k.id + "/" + skin, dir + "color.png", dir + "material.png", k.normalMap, k.fx == null ? null : dir + "glow.png");
+    }
+
+    public boolean prepare(GloveDef g) { String d = "gloves/" + g.id + "/"; return prepare(gloveSkins, 2, g.id, d + "color.png", d + "material.png", d + "normal.png"); }
+
+    public boolean ready(GloveDef g) { Skin s = gloveSkins.get(g.id); return s != null && s.done(); }
+
+    private boolean prepare(Map<String, Skin> sets, int keep, String key, String... path) {
+        Skin s = sets.get(key);
         if (s == null) {
-            s = new Skin(); if (k.fx != null) s.total = 4; final String dir = "knives/" + k.id + "/skins/" + skin + "/";
+            s = new Skin(); s.path = path; s.tex = new Tex[path.length]; final String[] need = new String[path.length];
+            for (int i = 0; i < path.length; i++) if (path[i] != null) {
+                Tex t = textures.get(path[i]); if (t == null) { textures.put(path[i], t = new Tex()); need[i] = path[i]; }
+                t.refs++; s.tex[i] = t;
+            }
             s.job = io.submit(new Callable<Library.Image[]>() {
-                public Library.Image[] call() throws Exception {
-                    Library.Image c = Library.image(src.open(dir + "color.png")), m = Library.image(src.open(dir + "material.png")), n = Library.image(src.open(k.normalMap));
-                    return k.fx == null ? new Library.Image[] {c, m, n} : new Library.Image[] {c, m, n, Library.image(src.open(dir + "glow.png"))};
-                }
+                public Library.Image[] call() throws Exception { Library.Image[] r = new Library.Image[need.length]; for (int i = 0; i < r.length; i++) if (need[i] != null) r[i] = Library.image(src.open(need[i])); return r; }
             });
-            skins.put(key, s);
+            sets.put(key, s);
         }
         if (s.failed) return false;
         if (s.job != null) {
@@ -144,30 +162,32 @@ public final class Gfx {
             try { s.img = s.job.get(); } catch (Exception e) { s.failed = true; s.job = null; throw new IllegalStateException("textura de " + key + ": " + e.getCause(), e); }
             s.job = null;
         }
-        if (s.step < s.total) {
-            save();
-            try {
-                int t = texture(s.img[s.step], true); s.img[s.step] = null;
-                if (s.step == 0) s.color = t; else if (s.step == 1) s.material = t; else if (s.step == 2) s.normal = t; else s.glow = t;
-            } finally { restore(); }
-            if (++s.step < s.total) return false;
+        if (s.step < path.length) {
+            while (s.step < path.length && s.img[s.step] == null) s.step++;
+            if (s.step < path.length) {
+                save(); try { s.tex[s.step].id = texture(s.img[s.step], true); s.img[s.step++] = null; } finally { restore(); }
+                if (s.step < path.length) return false;
+            }
             s.img = null;
-            Iterator<Skin> it = skins.values().iterator();              // mantem so as 3 mais recentes na placa de video
-            while (skins.size() > 3 && it.hasNext()) { Skin o = it.next(); if (o != s && o.step == o.total) { free(o); it.remove(); } }
+            Iterator<Skin> it = sets.values().iterator();              // mantem so as mais recentes na placa de video
+            while (sets.size() > keep && it.hasNext()) { Skin o = it.next(); if (o != s && o.done()) { free(o); it.remove(); } }
         }
+        for (Tex t : s.tex) if (t != null && t.id == 0) return false;      // mapa comum ainda a caminho por outro conjunto
         return true;
     }
 
-    private static void free(Skin s) { for (int t : new int[] {s.color, s.material, s.normal, s.glow}) if (t != 0) GL11.glDeleteTextures(t); }
+    private void free(Skin s) {
+        for (int i = 0; i < s.tex.length; i++) if (s.tex[i] != null && --s.tex[i].refs == 0) { if (s.tex[i].id != 0) GL11.glDeleteTextures(s.tex[i].id); textures.remove(s.path[i]); }
+    }
 
     public void dispose() {
         io.shutdownNow();
-        for (Skin s : skins.values()) free(s); skins.clear();
-        for (Mesh m : meshes.values()) GL15.glDeleteBuffers(m.vbo); meshes.clear();
+        for (Tex t : textures.values()) if (t.id != 0) GL11.glDeleteTextures(t.id); textures.clear(); skins.clear(); gloveSkins.clear();
+        for (Mesh m : meshes.values()) GL15.glDeleteBuffers(m.vbo); meshes.clear(); for (Mesh m : gloveMeshes.values()) GL15.glDeleteBuffers(m.vbo); gloveMeshes.clear(); if (gloveProg != 0) GL20.glDeleteProgram(gloveProg);
         if (ready) { GL15.glDeleteBuffers(armClassic.vbo); GL15.glDeleteBuffers(armSlim.vbo); GL15.glDeleteBuffers(quad); GL11.glDeleteTextures(env); GL11.glDeleteTextures(white); }
         if (prog != 0) GL20.glDeleteProgram(prog); if (blit != 0) GL20.glDeleteProgram(blit);
         if (glowProg != 0) { GL20.glDeleteProgram(glowProg); GL20.glDeleteProgram(fxProg); GL15.glDeleteBuffers(fxVbo); }
-        freeTarget(); ready = false; prog = blit = glowProg = fxProg = fxVbo = 0; unis.clear();
+        freeTarget(); ready = false; gloveProg = prog = blit = glowProg = fxProg = fxVbo = 0; unis.clear();
     }
 
     private void freeTarget() {
@@ -220,7 +240,7 @@ public final class Gfx {
 
     public void render(Frame f, String skin) {
         Skin s = skins.get(f.knife.id + "/" + skin);
-        if (s == null || s.step < s.total) return;
+        if (s == null || !s.done()) return;
         ints.clear(); GL11.glGetInteger(GL11.GL_VIEWPORT, ints); int vx = ints.get(0), vy = ints.get(1), w = ints.get(2), h = ints.get(3);
         if (w <= 0 || h <= 0) return;
         save();
@@ -234,13 +254,15 @@ public final class Gfx {
             GL11.glEnable(GL11.GL_CULL_FACE); GL11.glCullFace(GL11.GL_BACK); GL11.glFrontFace(GL11.GL_CCW); GL11.glColorMask(true, true, true, true);
             GL11.glClearColor(0, 0, 0, 0); GL11.glClearDepth(1); GL11.glClear(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
 
+            Skin glove = f.showArm && f.glove != null && f.tint != null ? gloveSkins.get(f.glove.id) : null; if (glove != null && !glove.done()) glove = null;
             float[] proj = M.perspective(fov, (float) w / h, 1.2f, 400); uniforms(f, proj, s);
 
             float[][] world = f.knife.rig.solve(f.pose, f.root);
             contact(f, world);
-            GL20.glUniform1i(loc("uMode"), 0); bind(0, s.color); bind(1, s.material); bind(2, s.normal);
+            GL20.glUniform1i(loc("uMode"), 0); bind(0, s.id(0)); bind(1, s.id(1)); bind(2, s.id(2));
             draw(f, world, meshes.get(f.knife.id), false, null);
-            if (f.showArm && f.skinTex != 0) { bind(0, f.skinTex); draw(f, world, f.slim ? armSlim : armClassic, true, "sleeve"); }
+            if (f.showArm && f.skinTex != 0) { bind(0, f.skinTex); draw(f, glove == null ? world : shifted(f, world), f.slim ? armSlim : armClassic, true, "sleeve"); }
+            if (glove != null) glove(f, world, proj, glove);
             if (f.effects && f.knife.fx != null) effects(f, world, proj);
 
             GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, fboMs); GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fboTex);
@@ -255,12 +277,15 @@ public final class Gfx {
     }
 
     private void uniforms(Frame f, float[] proj, Skin s) {
-        Effects e = f.effects ? f.knife.fx : null; use(e == null ? prog : glowProg);
+        Effects e = f.effects ? f.knife.fx : null; use(e == null ? prog : glowProg); common(f, proj);
         if (e != null) {
-            GL20.glUniform1i(loc("uGlow"), 5); bind(5, s.glow); GL20.glUniform1f(loc("uPhase"), (float) (2 * Math.PI * (f.time % e.period / e.period)));
+            GL20.glUniform1i(loc("uGlow"), 5); bind(5, s.id(3)); GL20.glUniform1f(loc("uPhase"), (float) (2 * Math.PI * (f.time % e.period / e.period)));
             GL20.glUniform4f(loc("uFx"), e.level(f.pose, Effects.GLOW), e.level(f.pose, Effects.SWEEP), M.clamp(e.level(f.pose, Effects.POWER), 0, 1), e.pulse);
             GL20.glUniform3f(loc("uFrom"), e.from[0], e.from[1], e.from[2]); GL20.glUniform3f(loc("uTo"), e.to[0], e.to[1], e.to[2]);
         }
+    }
+
+    private void common(Frame f, float[] proj) {
         mat4("uProj", proj);
         buf.clear(); buf.put(f.viewToWorld); buf.flip(); GL20.glUniformMatrix3(loc("uViewToWorld"), false, buf);
         GL20.glUniform2f(loc("uLight"), f.lightU, f.lightV); GL20.glUniform1f(loc("uExposure"), exposure); GL20.glUniform3f(loc("uTint"), f.r, f.g, f.b);
@@ -284,14 +309,14 @@ public final class Gfx {
     /** So a faca, direto no quadro atual e respeitando a profundidade do mundo (terceira pessoa e telas). */
     public void renderInPlace(Frame f, String skin, float[] proj) {
         Skin s = skins.get(f.knife.id + "/" + skin);
-        if (s == null || s.step < s.total) return;
+        if (s == null || !s.done()) return;
         save();
         try {
             if (!ready) init();
             GL11.glDisable(GL11.GL_BLEND); GL11.glDisable(GL11.GL_ALPHA_TEST); GL11.glDisable(GL11.GL_COLOR_LOGIC_OP); GL11.glPolygonMode(GL11.GL_FRONT_AND_BACK, GL11.GL_FILL);
             GL11.glEnable(GL11.GL_DEPTH_TEST); GL11.glDepthFunc(GL11.GL_LEQUAL); GL11.glDepthMask(true); GL11.glEnable(GL11.GL_CULL_FACE); GL11.glCullFace(GL11.GL_BACK); GL11.glFrontFace(GL11.GL_CCW);
             uniforms(f, proj, s); float[][] world = f.knife.rig.solve(f.pose, f.root); contact(f, world);
-            GL20.glUniform1i(loc("uMode"), 0); bind(0, s.color); bind(1, s.material); bind(2, s.normal);
+            GL20.glUniform1i(loc("uMode"), 0); bind(0, s.id(0)); bind(1, s.id(1)); bind(2, s.id(2));
             draw(f, world, meshes.get(f.knife.id), false, null);
         } finally { restore(); }
     }
@@ -313,13 +338,30 @@ public final class Gfx {
         for (int i = 0; i < 3; i++) GL20.glEnableVertexAttribArray(i);
         GL20.glVertexAttribPointer(0, 3, GL11.GL_FLOAT, false, 32, 0); GL20.glVertexAttribPointer(1, 3, GL11.GL_FLOAT, false, 32, 12); GL20.glVertexAttribPointer(2, 2, GL11.GL_FLOAT, false, 32, 24);
         for (Rig.Joint j : f.knife.rig.joints) {
-            if (j.arm != arm) continue;
+            if (j.arm != arm || world[j.index] == null) continue;
             int[] r = m.parts.get(j.mesh); if (r == null) continue;
             boolean sleeve = j.mesh.equals(shell); if (sleeve && !f.showSleeve) continue;
             if (arm) GL20.glUniform1i(loc("uMode"), sleeve ? 3 : j.mesh.equals("forearm") || !f.showSleeve ? 1 : 2);
             mat4("uModel", world[j.index]); GL11.glDrawArrays(GL11.GL_TRIANGLES, r[0], r[1]);
         }
         for (int i = 0; i < 3; i++) GL20.glDisableVertexAttribArray(i);
+    }
+
+    /** Com luva, a mao da skin some e o antebraco comeca dentro do cano. */
+    private static float[][] shifted(Frame f, float[][] world) {
+        float[][] w = new float[world.length][];
+        for (String n : new String[] {"forearm", "sleeve"}) { int i = f.knife.rig.byName.get(n); w[i] = M.mul(world[i], M.translate(0, 0, f.glove.armShift)); }
+        return w;
+    }
+
+    /** Malha unica, dobrada na placa de video pelos ossos da mao. */
+    private void glove(Frame f, float[][] world, float[] proj, Skin s) {
+        Mesh m = gloveMeshes.get(f.glove.id); if (m == null) return;
+        use(gloveProg); common(f, proj); contact(f, world); GL20.glUniform1i(loc("uMode"), 0); bind(0, s.id(0)); bind(1, s.id(1)); bind(2, s.id(2));
+        bones.clear(); for (float[] b : f.glove.skeleton.pose(world)) bones.put(b); bones.flip(); GL20.glUniformMatrix4(loc("uBones"), false, bones);
+        buf.clear(); buf.put(f.tint.rgb); buf.flip(); GL20.glUniform3(loc("uPalette"), buf);
+        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, m.vbo); int st = GloveDef.STRIDE * 4; int[] size = {3, 3, 2, 3, 3}; for (int i = 0, at = 0; i < 5; at += size[i++] * 4) { GL20.glEnableVertexAttribArray(i); GL20.glVertexAttribPointer(i, size[i], GL11.GL_FLOAT, false, st, at); }
+        GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, m.count); for (int i = 0; i < 5; i++) GL20.glDisableVertexAttribArray(i);
     }
 
     private static void bind(int unit, int t) { GL13.glActiveTexture(GL13.GL_TEXTURE0 + unit); GL11.glBindTexture(GL11.GL_TEXTURE_2D, t); }

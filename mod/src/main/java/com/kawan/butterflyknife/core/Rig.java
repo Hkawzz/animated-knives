@@ -12,7 +12,7 @@ import java.util.Map;
 public final class Rig {
     public static final class Joint {
         public String name, mesh; public int index, parent = -1, driver = -1;
-        public float[] pivot = {0,0,0}, rest = {0,0,0,1}, axis = {0,0,1}, aim; public float gain = 1, offset, aimTwist = 1;
+        public float[] pivot = {0,0,0}, rest = {0,0,0,1}, axis = {0,0,1}, aim, aimBack; public int back = -1, out = -1; public float gain = 1, offset, aimTwist = 1;
         public boolean arm, hinge;
     }
 
@@ -35,6 +35,7 @@ public final class Rig {
             if (o.has("rest")) { float[] r = floats(o.get("rest")); j.rest = M.qEuler(r[0], r[1], r[2]); }
             if (o.has("axis")) j.axis = M.norm(floats(o.get("axis")));
             if (o.has("aim")) j.aim = floats(o.get("aim"));
+            if (o.has("aimBack")) { j.aimBack = floats(o.get("aimBack")); j.back = channel("arm_back"); j.out = channel("arm_out"); }
             if (o.has("aimTwist")) j.aimTwist = o.get("aimTwist").getAsFloat();
             if (o.has("gain")) j.gain = o.get("gain").getAsFloat();
             if (o.has("offset")) j.offset = o.get("offset").getAsFloat();
@@ -64,16 +65,19 @@ public final class Rig {
             if (j.driver >= 0) q = M.qMul(q, M.qAxis(j.axis[0], j.axis[1], j.axis[2], j.offset + j.gain * p.chan[j.driver]));
             float[] m = M.mul(par, M.rigid(q, 0, j.pivot[0] + p.pos[i*3], j.pivot[1] + p.pos[i*3+1], j.pivot[2] + p.pos[i*3+2]));
             if (j.hinge) m = M.mul(m, M.translate(-j.pivot[0], -j.pivot[1], -j.pivot[2]));
-            if (j.aim != null) m = aim(j, m, root);
+            if (j.aim != null) m = aim(j, m, root, p);
             w[i] = m;
         }
         return w;
     }
 
     /** Antebraco: o eixo +Z local aponta para o cotovelo, fixo na camera. */
-    private static float[] aim(Joint j, float[] m, float[] root) {
-        float[] e = M.point(root, j.aim[0], j.aim[1], j.aim[2]);
+    private static float[] aim(Joint j, float[] m, float[] root, Pose p) {
+        float b = j.back < 0 ? 0 : p.chan[j.back], o = j.out < 0 ? 0 : p.chan[j.out]; float[] g = j.aim;        // so as poses com luva afastam o antebraco
+        if (b != 0) g = new float[] {M.lerp(g[0], j.aimBack[0], b), M.lerp(g[1], j.aimBack[1], b), M.lerp(g[2], j.aimBack[2], b)};
+        float[] e = M.point(root, g[0], g[1], g[2]);
         float[] z = M.norm(new float[] {e[0]-m[12], e[1]-m[13], e[2]-m[14]});
+        if (o != 0) z = M.norm(new float[] {z[0] + o*m[0], z[1] + o*m[1], z[2] + o*m[2]});
         float k = j.aimTwist;                        // quanto do giro da mao passa para o antebraco
         float[] x = {m[0]*k + (1-k), m[1]*k, m[2]*k};
         float[] y = M.norm(M.cross(z, x)); x = M.cross(y, z);

@@ -84,6 +84,14 @@ public final class M {
         return new float[] {a[0]/l, a[1]/l, a[2]/l};
     }
 
+    /** Rotacao de uma matriz sem escala, como quaternion. */
+    public static float[] qOf(float[] m) { float[] q = qFromAxes(new float[] {m[0], m[1], m[2]}, new float[] {m[4], m[5], m[6]}, new float[] {m[8], m[9], m[10]}); qNormalize(q, 0); return q; }
+
+    public static float[] invertRigid(float[] m) {
+        return new float[] {m[0], m[4], m[8], 0, m[1], m[5], m[9], 0, m[2], m[6], m[10], 0,
+            -(m[0]*m[12] + m[1]*m[13] + m[2]*m[14]), -(m[4]*m[12] + m[5]*m[13] + m[6]*m[14]), -(m[8]*m[12] + m[9]*m[13] + m[10]*m[14]), 1};
+    }
+
     public static void qNormalize(float[] q, int o) {
         float l = (float) Math.sqrt(q[o]*q[o] + q[o+1]*q[o+1] + q[o+2]*q[o+2] + q[o+3]*q[o+3]);
         if (l < 1e-6f) { q[o] = q[o+1] = q[o+2] = 0; q[o+3] = 1; return; }

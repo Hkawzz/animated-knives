@@ -16,6 +16,10 @@ uniform float uPhase;
 uniform vec3 uFrom, uTo;
 #endif
 
+#ifdef GLOVE                       // cor aplicada por mascara: dominante, secundaria, neutra e linha
+uniform vec3 uPalette[4];
+#endif
+
 const float PI = 3.14159265;
 
 vec3 strip(vec2 uv, float s) {
@@ -39,10 +43,19 @@ float capsule(vec3 p) {
 
 void main() {
     vec3 N = normalize(vNormal), V = normalize(-vPos), base;
-    float ao = 1.0, rough = 0.78, metal = 0.0, d = capsule(vPos);
+    float sheen = 0.0, ao = 1.0, rough = 0.78, metal = 0.0, d = capsule(vPos);
     if (uMode == 0) {
+#ifdef GLOVE
+        vec4 c = texture2D(uColor, vUv), m = texture2D(uMaterial, vUv);
+        base = (uPalette[0] * (1.0 - c.b) + uPalette[3] * c.b) * c.g + (uPalette[1] * c.b + uPalette[2] * (1.0 - c.b)) * (1.0 - c.g);
+        float lum = c.r * 2.0, tone = dot(base, vec3(0.35, 0.5, 0.15));
+        // desgaste: clareia o que e escuro e suja o que e claro, para aparecer em todas as cores
+        base = mix(base, mix(base, vec3(0.50, 0.47, 0.43), 0.62), c.a);
+        base = clamp(base * lum + (lum - 1.0) * 0.045 * (1.0 - tone), 0.0, 1.0); sheen = m.a;
+#else
         base = texture2D(uColor, vUv).rgb;
         vec3 m = texture2D(uMaterial, vUv).rgb;
+#endif
         ao = m.r; rough = m.g; metal = m.b;
         vec3 dp1 = dFdx(vPos), dp2 = dFdy(vPos);
         vec2 du1 = dFdx(vUv), du2 = dFdy(vUv);
@@ -84,6 +97,11 @@ void main() {
     float shade = mix(0.35, 1.0, ao);
     diff += base * (1.0 - metal) * nl * 0.55 * shade;
     spec += min(F * D * G, vec3(6.0)) * nl * 1.1 * shade;
+#ifdef GLOVE                       // fibras do tecido: brilho difuso no contorno
+    float fz = pow(1.0 - nv, 3.0);
+    spec = spec * (1.0 - 0.75 * sheen) + sheen * fz * (0.20 + base * 0.55) * strip(dirUv(Nw), 5.0) * ao;
+    diff *= 1.0 - 0.18 * sheen * nv;
+#endif
     vec3 light = pow(texture2D(uLightmap, uLight).rgb, vec3(2.0));
     vec3 c = (diff + spec) * light * uExposure;
     if (uMode != 0) {                  // pele e manga: cor fiel a skin, so com sombreado (sem estourar)

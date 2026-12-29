@@ -3,7 +3,7 @@ package com.kawan.butterflyknife.core;
 /** Maquina de estados das animacoes, em tempo real (segundos). Nao conhece o Minecraft. */
 public final class Animator {
     private KnifeDef knife; private Clip clip; private double start, blendStart; private float blendLen;
-    private Pose from, now; private boolean blocking, wantInspect; private int swing, plays;
+    private Pose from, now; private boolean blocking, wantInspect; private int swing, plays; private boolean gloved;
 
     public Pose pose() { return now; }
     public String state() { return clip == null ? "" : clip.name; }
@@ -35,6 +35,9 @@ public final class Animator {
         if (b) play("block", t, -1); else if (is("block")) play("idle", t, .16f);
     }
 
+    /** Mao com ou sem luva: os dedos passam de um ajuste ao outro sem salto. */
+    public void gloved(boolean g, double t) { if (g == gloved) return; gloved = g; if (clip != null) { from.set(now); blendStart = t; blendLen = .15f; } }
+
     private boolean is(String s) { return clip != null && clip.name.equals(s); }
 
     private void play(String name, double t, float blend) {
@@ -49,7 +52,7 @@ public final class Animator {
             else if (wantInspect) { wantInspect = false; play("inspect", t, -1); }
             else play("idle", Math.max(end, t - .02), .14f);
         }
-        now.set(knife.base); clip.sample((float) (t - start), now);
+        knife.sample(clip, (float) (t - start), now, gloved);
         float b = blendLen <= 0 ? 1 : (float) ((t - blendStart) / blendLen);
         if (b < 1) { Pose target = knife.rig.pose(); target.set(now); now.blend(from, target, M.smooth(b)); }
         return now;

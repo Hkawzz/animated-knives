@@ -2,8 +2,8 @@
   "joints": [
     {"name": "hand", "mesh": ""},
     {"name": "palm", "parent": "hand"},
-    {"name": "forearm", "parent": "hand", "pivot": [1.7, 0.0, 4.7], "aim": [29, -25, 1], "aimTwist": 0.55},
-    {"name": "sleeve", "parent": "hand", "pivot": [1.7, 0.0, 4.7], "aim": [29, -25, 1], "aimTwist": 0.55},
+    {"name": "forearm", "parent": "hand", "pivot": [1.7, 0.0, 4.7], "aim": [29, -25, 1], "aimBack": [34, -22, -34], "aimTwist": 0.55},
+    {"name": "sleeve", "parent": "hand", "pivot": [1.7, 0.0, 4.7], "aim": [29, -25, 1], "aimBack": [34, -22, -34], "aimTwist": 0.55},
     {"name": "f0a", "parent": "hand", "pivot": [1.95, 3.02, -2.55], "axis": [0, 1, 0], "channel": "index", "gain": 86},
     {"name": "f0b", "parent": "f0a", "pivot": [0, 0, -3.2], "axis": [0, 1, 0], "channel": "index", "gain": 88},
     {"name": "f0c", "parent": "f0b", "pivot": [0, 0, -2.25], "axis": [0, 1, 0], "channel": "index", "gain": 58},

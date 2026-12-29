@@ -3,3 +3,6 @@ key.butterflyknife.inspect=Inspecionar faca
 key.butterflyknife.knife=Trocar de faca
 key.butterflyknife.skin=Trocar skin da faca
 key.butterflyknife.reload=Recarregar arquivos das facas
+key.butterflyknife.glove=Trocar luvas
+key.butterflyknife.gloveColor=Trocar cor das luvas
+butterflyknife.noglove=Sem luvas

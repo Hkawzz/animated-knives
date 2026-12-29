@@ -37,6 +37,9 @@ public class ButterflyKnifeMod {
     private final KeyBinding inspect = new KeyBinding("key.butterflyknife.inspect", Keyboard.KEY_F, CATEGORY);
     private final KeyBinding knife = new KeyBinding("key.butterflyknife.knife", Keyboard.KEY_V, CATEGORY);
     private final KeyBinding skin = new KeyBinding("key.butterflyknife.skin", Keyboard.KEY_G, CATEGORY);
+    // U e virgula nao sao usadas pelo jogo, pelo Lunar, pelo OptiFine nem pelo ReplayMod.
+    private final KeyBinding glove = new KeyBinding("key.butterflyknife.glove", Keyboard.KEY_U, CATEGORY);
+    private final KeyBinding gloveColor = new KeyBinding("key.butterflyknife.gloveColor", Keyboard.KEY_COMMA, CATEGORY);
     private final KeyBinding reload = new KeyBinding("key.butterflyknife.reload", Keyboard.KEY_NONE, CATEGORY);
 
     @EventHandler
@@ -47,7 +50,7 @@ public class ButterflyKnifeMod {
 
     @EventHandler
     public void init(FMLInitializationEvent e) {
-        for (KeyBinding k : new KeyBinding[] {inspect, knife, skin, reload}) ClientRegistry.registerKeyBinding(k);
+        for (KeyBinding k : new KeyBinding[] {inspect, knife, skin, glove, gloveColor, reload}) ClientRegistry.registerKeyBinding(k);
     }
 
     /** Em primeira pessoa o modelo da espada fica vazio; em todo o resto (icone, chao, terceira pessoa) e o original. */
@@ -81,6 +84,8 @@ public class ButterflyKnifeMod {
         if (code == inspect.getKeyCode()) view.inspect();
         else if (code == knife.getKeyCode()) view.nextKnife();
         else if (code == skin.getKeyCode()) view.nextSkin();
+        else if (code == glove.getKeyCode()) view.nextGlove();
+        else if (code == gloveColor.getKeyCode()) view.nextGloveColor();
         else if (code == reload.getKeyCode()) view.reload();
     }
 

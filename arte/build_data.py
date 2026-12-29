@@ -7,7 +7,7 @@ def w(path, o, lines=False):
     s = "{\n  \"joints\": [\n    " + ",\n    ".join(json.dumps(j) for j in o["joints"]) + "\n  ]\n}" if lines else json.dumps(o, ensure_ascii=False)
     open(p, "w", encoding="utf-8").write(s + "\n")
 
-aim = {"pivot": [1.7, 0.0, 4.7], "aim": [29, -25, 1], "aimTwist": 0.55}
+aim = {"pivot": [1.7, 0.0, 4.7], "aim": [29, -25, 1], "aimBack": [34, -22, -34], "aimTwist": 0.55}
 J = [{"name": "hand", "mesh": ""}, {"name": "palm", "parent": "hand"}, dict(name="forearm", parent="hand", **aim), dict(name="sleeve", parent="hand", **aim)]
 for k, (n, y, l) in enumerate((("index", 3.02, 1.0), ("middle", 1.02, 1.08), ("ring", -.98, 1.02), ("pinky", -2.92, .84))):
     f = "f%d" % k

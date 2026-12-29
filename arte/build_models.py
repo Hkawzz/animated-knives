@@ -730,8 +730,8 @@ def arm(slim):
         "+z": R(o0, 27, o0 + 4, 28), "-z": R(o0, 31, o0 + 4, 32)}, .75)
     # eminencia do polegar
     A.box("palm", (-.35, .3, 1.55), (3.4, 3.9, 4.5), {
-        "+x": R(o0, 28, o0 + 2, 30), "-x": R(i0, 28, i0 + 2, 30), "+y": R(f0, 28, f0 + 2, 30), "-y": R(b0, 28, b0 + 2, 30),
-        "+z": R(f0, 28, f0 + 2, 30), "-z": R(i0, 29, i0 + 2, 31)}, .9)
+        "+x": R(o0, 28, o0 + 2, 30), **{q: R(f0, 29, f0 + 1, 30) for q in ("-x", "+y", "-y", "+z", "-z")}}, .9)      # mesma cor do polegar: sem recorte na base
+    A.box("ta", (-1.2, -1.2, -1.2), (1.2, 1.2, 1.2), {q: R(f0, 29, f0 + 1, 30) for q in ("+x", "-x", "+y", "-y", "+z", "-z")}, 1.0)     # junta arredondada: o polegar gira sem abrir fresta
     ys = [3.02, 1.02, -.98, -2.92]; w = [.99, 1.0, .97, .88]; ln = [1.0, 1.08, 1.02, .84]
     for k, (y, ww, l) in enumerate(zip(ys, w, ln)):
         col = 3 - k                                # coluna de pixel da face externa

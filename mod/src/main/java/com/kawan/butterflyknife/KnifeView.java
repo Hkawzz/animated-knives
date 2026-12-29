@@ -3,6 +3,7 @@ package com.kawan.butterflyknife;
 import com.kawan.butterflyknife.core.Animator;
 import com.kawan.butterflyknife.core.Effects;
 import com.kawan.butterflyknife.core.Gfx;
+import com.kawan.butterflyknife.core.GloveDef;
 import com.kawan.butterflyknife.core.KnifeDef;
 import com.kawan.butterflyknife.core.Library;
 import com.kawan.butterflyknife.core.M;
@@ -117,6 +118,38 @@ public final class KnifeView {
         mc.ingameGUI.setRecordPlaying(name, false);
     }
 
+    // ------------------------------------------------------------ luvas
+
+    private String shownGlove;
+
+    /** Modelo escolhido, ou null para a mao sem luva. */
+    private GloveDef glove() { return cur.lib.gloves.get(cfg.get("glove", "none").trim()); }
+
+    private GloveDef.Tint tint() { GloveDef.Tint t = cur.lib.tints.get(cfg.get("gloveColor", "red").trim()); return t != null ? t : cur.lib.tints.values().iterator().next(); }
+
+    public void nextGlove() {
+        if (cur == null || mc.currentScreen != null || cur.lib.gloves.isEmpty()) return;
+        List<String> l = new ArrayList<String>(cur.lib.gloves.keySet()); l.add("none"); GloveDef g = glove(); cfg.set("glove", next(l, g == null ? "none" : g.id)); announceGlove();
+    }
+
+    public void nextGloveColor() {
+        if (cur == null || mc.currentScreen != null || cur.lib.gloves.isEmpty()) return;
+        if (glove() != null) cfg.set("gloveColor", next(new ArrayList<String>(cur.lib.tints.keySet()), tint().id)); announceGlove();
+    }
+
+    private void announceGlove() {
+        GloveDef g = glove(); String lang = mc.gameSettings.language;
+        mc.ingameGUI.setRecordPlaying(g == null ? net.minecraft.client.resources.I18n.format("butterflyknife.noglove") : KnifeDef.text(g.names, lang, g.id) + " \u00a77|\u00a7r " + KnifeDef.text(tint().names, lang, tint().id), false);
+    }
+
+    /** Luva pronta para desenhar. Enquanto a nova carrega, a anterior continua na mao. */
+    private GloveDef readyGlove() {
+        GloveDef g = glove(); if (g == null) { shownGlove = null; return null; }
+        try { if (cur.gfx.prepare(g)) shownGlove = g.id; }
+        catch (RuntimeException e) { ButterflyKnifeMod.LOG.error("Luva {} ignorada", g.id, e); cur.lib.gloves.remove(g.id); return null; }
+        g = shownGlove == null ? null : cur.lib.gloves.get(shownGlove); return g != null && cur.gfx.ready(g) ? g : null;
+    }
+
     public void inspect() { if (canShow() && mc.currentScreen == null && isSword(mc.thePlayer.getHeldItem())) anim.inspect(time()); }
 
     // ------------------------------------------------------------ estado do jogador
@@ -192,7 +225,7 @@ public final class KnifeView {
             if (!track(now) || mc.gameSettings.hideGUI) return;
             if (mc.currentScreen != null) anim.stopInspect(now);
             EntityPlayerSP p = mc.thePlayer; Gfx.Frame f = frame;
-            f.knife = anim.knife(); f.time = now; f.effects = cfg.on("effects"); f.trail = trail; f.pose = trail.advance(anim, now, f.effects); sound();
+            f.knife = anim.knife(); f.time = now; f.effects = cfg.on("effects"); f.trail = trail; f.glove = readyGlove(); f.tint = f.glove == null ? null : tint(); anim.gloved(f.glove != null, now); f.pose = trail.advance(anim, now, f.effects); sound();
             float yaw = p.prevRotationYaw + (p.rotationYaw - p.prevRotationYaw) * pt, pitch = p.prevRotationPitch + (p.rotationPitch - p.prevRotationPitch) * pt;
             f.root = motion(p, pt, dt, yaw, pitch); f.viewToWorld = camera(yaw, pitch);
 
@@ -286,6 +319,7 @@ public final class KnifeView {
     /** Intensidade de um efeito agora; 0 quando a faca nao tem efeitos. */
     public float effect(int i) { return anim.knife() == null || anim.knife().fx == null ? 0 : anim.knife().fx.level(anim.pose(), i); }
     public String shown() { return shownKnife + "/" + shownSkin; }
+    public String gloveShown() { return shownGlove == null ? "none" : shownGlove + "/" + tint().id; }
     public boolean isReady() { return canShow(); }
     public boolean isBroken() { return broken; }
 }

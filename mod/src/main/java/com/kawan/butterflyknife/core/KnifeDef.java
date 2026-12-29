@@ -18,6 +18,8 @@ import java.util.Set;
 public final class KnifeDef {
     public String id; public JsonObject names; public Rig rig; public Pose base; public float scale = 1;
     public final Map<String, Clip> clips = new LinkedHashMap<String, Clip>();
+    /** Ajustes dos dedos para a mao com luva (gloves/fit/ID.json): abrem o minimo para nao atravessar a faca. */
+    public final Map<String, Clip> fit = new LinkedHashMap<String, Clip>();
     public final Map<String, JsonObject> skins = new LinkedHashMap<String, JsonObject>();
     public Map<String, float[]> mesh;
     public String normalMap; public Effects fx; public String warning;
@@ -50,10 +52,16 @@ public final class KnifeDef {
             k.clips.put(e.getKey(), new Clip(e.getKey(), e.getValue().getAsJsonObject(), k.rig));
         for (String need : new String[] {"draw", "idle", "attack1", "attack2", "block", "inspect"})
             if (!k.clips.containsKey(need)) throw new IOException(id + ": falta a animacao " + need);
+        try {
+            for (Map.Entry<String, JsonElement> e : json(s.open("gloves/fit/" + id + ".json")).getAsJsonObject("clips").entrySet()) k.fit.put(e.getKey(), new Clip(e.getKey(), e.getValue().getAsJsonObject(), k.rig));
+        } catch (IOException e) { /* faca sem ajuste: usa as animacoes originais tambem com luva */ }
+        catch (RuntimeException e) { k.fit.clear(); k.warning = "gloves/fit ignorado: " + e; }
         for (String sk : ids(s, dir + "skins.json", "skins")) k.skins.put(sk, json(s.open(dir + "skins/" + sk + "/skin.json")));
         if (k.skins.isEmpty()) throw new IOException(id + ": nenhuma skin");
         return k;
     }
+
+    public void sample(Clip c, float t, Pose p, boolean gloved) { p.set(base); c.sample(t, p); Clip f = gloved ? fit.get(c.name) : null; if (f != null) f.sample(c.loop ? t % c.length : t, p); }
 
     public static String text(JsonObject names, String lang, String fallback) {
         if (names == null) return fallback;
