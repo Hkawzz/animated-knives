@@ -132,6 +132,6 @@ if __name__ == "__main__":
     for s, (f, pt, en, lay) in S.items():
         if only and s not in only: continue
         c, e, h, r, m = base(k, f(k), 0, 0); st = 4 / 255; q = lambda v, n: np.round(np.clip(v, 0, 1) * n) / n; d = os.path.join(ASSETS, "knives", kid, "skins", s)
-        A = k.image(np.concatenate([np.round(np.clip(c, 0, 1) / st) * st, 1 - q(e, 20)[:, None]], 1), 0); M = k.image(np.stack([q(h, 40 if lay["bump"] else 1), q(r, 24), q(m, 8)], 1), .5)
+        A = k.image(np.concatenate([np.round(np.clip(c, 0, 1) / st) * st, 1 - q(e, 255)[:, None]], 1), 0); M = k.image(np.stack([q(h, 40 if lay["bump"] else 1), q(r, 24), q(m, 8)], 1), .5)
         out[s] = png(os.path.join(d, "color.png"), A) + png(os.path.join(d, "material.png"), M); open(os.path.join(d, "skin.json"), "w", encoding="utf-8").write(json.dumps({"name": {"pt_BR": pt, "en_US": en}, "layer": lay}, ensure_ascii=False) + "\n")
     print(kid, {a: round(b / 1e6, 2) for a, b in out.items()}, "MB %.1f" % (sum(out.values()) / 1e6))

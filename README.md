@@ -3,7 +3,7 @@
 ![Facas animadas no Minecraft: Butterfly, Bayonet, Karambit e Eclipse](docs/demo.gif)
 
 Mod de cliente, **só visual**, para **Minecraft 1.8.9 (Forge)**, que troca suas espadas por facas 3D animadas.
-No jogo e na lista de mods ele aparece como **Butterfly Knife** (id `butterflyknife`). Versão atual: **2.2.1**.
+No jogo e na lista de mods ele aparece como **Butterfly Knife** (id `butterflyknife`). Versão atual: **2.2.2**.
 
 **[English](README.en.md)**
 
@@ -106,7 +106,7 @@ Mudam em **Opções > Controles > Facas (Butterfly Knife)**.
 
 ## Instalação
 
-Baixe `ButterflyKnife-1.8.9-2.2.1.jar` na página de [**Releases**](https://github.com/Hkawzz/animated-knives/releases). Deixe só uma versão do mod instalada.
+Baixe `ButterflyKnife-1.8.9-2.2.2.jar` na página de [**Releases**](https://github.com/Hkawzz/animated-knives/releases). Deixe só uma versão do mod instalada.
 
 **Forge**
 1. Instale o Forge para o Minecraft 1.8.9.
@@ -148,7 +148,7 @@ As quatro últimas linhas mudam sozinhas quando você usa as teclas. Os totais d
 - No segundo ataque da Bayonet, o antebraço cobre boa parte da lâmina.
 - Na Karambit, a mão cobre quase todo o cabo na pose parada.
 - A luz da Eclipse não ilumina a mão nem o cenário.
-- Não testado: shaderpacks do OptiFine, resource packs que mudam a espada (CIT), placas AMD e Intel, e o Forge comum fora do ambiente de desenvolvimento. O FPS da 2.2 também não foi comparado com o da 2.1.
+- Não testado: shaderpacks do OptiFine, resource packs que mudam a espada (CIT), placas AMD e Intel, e o Forge comum fora do ambiente de desenvolvimento.
 
 ## Regras dos servidores
 
@@ -163,7 +163,7 @@ cd mod
 ./gradlew build
 ```
 
-No PowerShell do Windows, use `.\gradlew.bat build`. O resultado é `mod/build/libs/ButterflyKnife-1.8.9-2.2.1.jar`; o arquivo `-dev` não serve para jogar.
+No PowerShell do Windows, use `.\gradlew.bat build`. O resultado é `mod/build/libs/ButterflyKnife-1.8.9-2.2.2.jar`; o arquivo `-dev` não serve para jogar.
 
 Os scripts em [`arte/`](arte) geram as malhas, texturas, sons e dados de animação. Eles rodam com o Blender 4.2 e não são necessários para compilar.
 

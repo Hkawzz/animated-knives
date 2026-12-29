@@ -220,8 +220,6 @@ def sport_surface(c):
         z = qf[:, 2] - 2.15; a = ang * 2.5; t = is_("tab"); tw = np.abs(np.sin((z + a) * 26)) * .5 + np.abs(np.sin((z - a) * 26)) * .5
         k.flat(1. * st); k.put(1. * st, 2, lum=.90 + .16 * tw, rough=.82, sheen=.4, height=.010 * tw); seam(k, np.where(is_("strap"), np.abs(z) - .66, 9), a, sides=(0,), gap=0)
         r = rect(a - .15, z, 1.95, .70, .45); seam(k, np.where(t, r + .16, 9), a + z, sides=(0,), gap=0)
-        ri = rect(a + .05, z, 1.15, .30, .16); m = ss(.03, -.03, ri) * t; k.put(m, 1, lum=1.0, rough=.40, sheen=0, height=.03 - .010 * tw); k.put(np.exp(-(ri / .04) ** 2) * t, height=-.012, ao=.75)
-        for q in (-.62, -.31, 0, .31, .62): k.put(ss(.02, -.02, np.abs(a + .05 - q + z * .5) - .05) * m, 3, height=-.02, rough=.55)
     convex(k, c, .9, .35); return k.v
 
 

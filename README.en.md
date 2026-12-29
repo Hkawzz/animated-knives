@@ -3,7 +3,7 @@
 ![Animated knives in Minecraft: Butterfly, Bayonet, Karambit and Eclipse](docs/demo.gif)
 
 A client-side, **visual-only** mod for **Minecraft 1.8.9 (Forge)** that replaces your swords with animated 3D knives.
-In game and in the mod list it appears as **Butterfly Knife** (mod id `butterflyknife`). Current version: **2.2.1**.
+In game and in the mod list it appears as **Butterfly Knife** (mod id `butterflyknife`). Current version: **2.2.2**.
 
 **[Português](README.md)**
 
@@ -106,7 +106,7 @@ Change them in **Options > Controls > Knives (Butterfly Knife)**.
 
 ## Installation
 
-Download `ButterflyKnife-1.8.9-2.2.1.jar` from the [**Releases**](https://github.com/Hkawzz/animated-knives/releases) page. Keep only one version of the mod installed.
+Download `ButterflyKnife-1.8.9-2.2.2.jar` from the [**Releases**](https://github.com/Hkawzz/animated-knives/releases) page. Keep only one version of the mod installed.
 
 **Forge**
 1. Install Forge for Minecraft 1.8.9.
@@ -148,7 +148,7 @@ The last four rows change by themselves when you use the keys. Kill Counter tota
 - On the Bayonet's second attack, the forearm covers much of the blade.
 - On the Karambit, the hand covers almost all of the handle while idle.
 - The Eclipse glow does not light the hand or the world.
-- Not tested: OptiFine shader packs, resource packs that change swords (CIT), AMD and Intel graphics, and plain Forge outside the development environment. The FPS of 2.2 has not been compared with 2.1 either.
+- Not tested: OptiFine shader packs, resource packs that change swords (CIT), AMD and Intel graphics, and plain Forge outside the development environment.
 
 ## Server rules
 
@@ -163,7 +163,7 @@ cd mod
 ./gradlew build
 ```
 
-On Windows PowerShell, use `.\gradlew.bat build`. The result is `mod/build/libs/ButterflyKnife-1.8.9-2.2.1.jar`; the `-dev` file is not for playing.
+On Windows PowerShell, use `.\gradlew.bat build`. The result is `mod/build/libs/ButterflyKnife-1.8.9-2.2.2.jar`; the `-dev` file is not for playing.
 
 The scripts in [`arte/`](arte) generate the meshes, textures, sounds and animation data. They run with Blender 4.2 and are not needed to compile.
 
