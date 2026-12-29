@@ -27,7 +27,7 @@ import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
 /** Mod somente visual: nao envia pacotes nem altera alcance, hitbox ou velocidade de ataque. */
-@Mod(modid = ButterflyKnifeMod.MODID, name = "Butterfly Knife", version = "2.2", clientSideOnly = true, acceptedMinecraftVersions = "[1.8.9]")
+@Mod(modid = ButterflyKnifeMod.MODID, name = "Butterfly Knife", version = "2.2.1", clientSideOnly = true, acceptedMinecraftVersions = "[1.8.9]")
 public class ButterflyKnifeMod {
     public static final String MODID = "butterflyknife";
     public static final Logger LOG = LogManager.getLogger("ButterflyKnife");

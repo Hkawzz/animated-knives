@@ -22,10 +22,12 @@ import java.util.regex.Pattern;
 public final class KillCounter {
     public static final int MAX = 999999; public static final double WINDOW = 10;
     /** Arquivo inicial. {3,16} e o tamanho de um nick; a linha inteira precisa casar, por isso texto de chat nao conta. */
+    /** Padroes de fabrica, como aparecem no JSON. O nick pode ter um simbolo colado (enfeite do servidor). O da 2.2.0 nao conhecia "PRIMEIRA KILL!". */
+    public static final String PATTERN = "^(\\\\w{3,16})[^\\\\w\\\\s:<>]{0,2} (?:morreu (?:no void )?para|foi jogado no void por) (\\\\w{3,16})[^\\\\w\\\\s:<>.]{0,2}\\\\.(?: (?:PRIMEIRA )?KILL(?: FINAL)?!)?$", OLD_PATTERN = "^(\\\\w{3,16}) morreu (?:no void )?para (\\\\w{3,16})\\\\.(?: KILL FINAL!)?$";
     static final String DEFAULTS = "{\n"
         + "  \"_ajuda\": \"Cada servidor tem uma lista de padroes (regex Java). A linha inteira, sem codigos de cor, precisa casar. victim e killer dizem qual grupo e quem morreu e quem matou. host: parte final do endereco, ou * para todos os que nao tiverem lista propria.\",\n"
         + "  \"servers\": [\n    {\n      \"host\": \"*\", \"victim\": 1, \"killer\": 2,\n      \"patterns\": [\n"
-        + "        \"^(\\\\w{3,16}) morreu (?:no void )?para (\\\\w{3,16})\\\\.(?: KILL FINAL!)?$\"\n      ]\n    }\n  ]\n}\n";
+        + "        \"" + PATTERN + "\"\n      ]\n    }\n  ]\n}\n";
 
     private static final class Hit { final String knife; final double at; Hit(String k, double t) { knife = k; at = t; } }
     private static final class Rule { String host; int victim, killer; Pattern pattern; }
@@ -35,12 +37,18 @@ public final class KillCounter {
     public final List<String> warnings = new ArrayList<String>();
     private final ExecutorService io = Executors.newSingleThreadExecutor(new ThreadFactory() { public Thread newThread(Runnable r) { Thread t = new Thread(r, "ButterflyKnife-Abates"); t.setDaemon(true); return t; } });
     private Future<?> pending;
+    /** Vitima do ultimo abate do jogador que nao contou por falta de golpe recente de espada; quem le limpa. */
+    public String missed;
 
     public KillCounter(File totalsFile, File rulesFile) {
         this.totalsFile = totalsFile;
         if (totalsFile.isFile()) try { InputStream in = new FileInputStream(totalsFile); try { totals.load(in); } finally { in.close(); } } catch (Exception e) { unreadable = true; warnings.add("totais ilegiveis: " + e); }
         try { if (!rulesFile.isFile()) { File d = rulesFile.getParentFile(); if (d != null) d.mkdirs(); Files.write(rulesFile.toPath(), DEFAULTS.getBytes("UTF-8")); } } catch (IOException e) { warnings.add("padroes nao gravados: " + e); }
-        try { parse(new String(Files.readAllBytes(rulesFile.toPath()), "UTF-8")); }
+        try {
+            String s = new String(Files.readAllBytes(rulesFile.toPath()), "UTF-8");
+            if (s.contains("\"" + OLD_PATTERN + "\"")) { s = s.replace("\"" + OLD_PATTERN + "\"", "\"" + PATTERN + "\""); try { Files.write(rulesFile.toPath(), s.getBytes("UTF-8")); } catch (IOException e) { warnings.add("padroes nao atualizados: " + e); } }
+            parse(s);
+        }
         catch (Exception e) { warnings.add("padroes ilegiveis, usando os de fabrica: " + e); rules.clear(); parse(DEFAULTS); }
     }
 
@@ -73,7 +81,7 @@ public final class KillCounter {
             Matcher m = r.pattern.matcher(s); if (!m.matches()) continue;
             known[0] = true; String victim = m.group(r.victim), killer = m.group(r.killer);
             if (victim == null || killer == null || !killer.equalsIgnoreCase(me) || victim.equalsIgnoreCase(me)) return null;
-            Hit g = hits.get(victim.toLowerCase(Locale.ROOT)); if (g == null || now - g.at > WINDOW) return null;
+            Hit g = hits.get(victim.toLowerCase(Locale.ROOT)); if (g == null || now - g.at > WINDOW) { missed = victim + (g == null ? ": nenhum golpe de espada registrado" : ": ultimo golpe de espada ha " + (int) (now - g.at) + " s"); return null; }
             set(g.knife, total(g.knife) + 1); return g.knife;
         }
         return null;

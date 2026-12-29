@@ -179,6 +179,7 @@ public final class KnifeView {
         net.minecraft.client.multiplayer.ServerData s = mc.getCurrentServerData(); String host = s == null || s.serverIP == null ? "" : s.serverIP.replaceFirst(":\\d+$", ""), text = c.getUnformattedText(); boolean[] known = new boolean[1];
         String k = kills.message(text, host, mc.thePlayer.getName(), time(), known);
         if (k != null && k.equals(shownKnife)) killAt = time();
+        if (kills.missed != null) { ButterflyKnifeMod.LOG.info("Kill Counter, abate nao contado: " + kills.missed); kills.missed = null; }
         if (!known[0] && counterDebug() && text.toLowerCase(java.util.Locale.ROOT).contains("morreu")) ButterflyKnifeMod.LOG.info("Kill Counter, linha nao reconhecida: \"" + KillCounter.plain(text).replace("${", "$ {") + "\"");
     }
 

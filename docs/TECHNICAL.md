@@ -290,7 +290,7 @@ Com o JDK 17 em `JAVA_HOME` e um JDK 8 instalado, na pasta `mod`:
 .\gradlew.bat build
 ```
 
-- Resultado: `mod/build/libs/ButterflyKnife-1.8.9-2.2.jar` (99 MB). O arquivo `-dev` não serve para jogar.
+- Resultado: `mod/build/libs/ButterflyKnife-1.8.9-2.2.1.jar` (99 MB). O arquivo `-dev` não serve para jogar.
 - Se o Gradle não achar o JDK 8, informe a pasta: `"-Porg.gradle.java.installations.paths=<pasta do JDK 8>"`.
 - O SHA-256 muda a cada compilação, porque o jar guarda data e hora. Para comparar dois jars, compare o conteúdo dos arquivos internos.
 - Teste automático no jogo: `.\gradlew.bat jogar "-Pautotest"`. A variável `BK_PARTE` escolhe uma parte: 1 geral, 2 efeitos e sons, 4 imagens das facas novas, 3 FPS. As partes 1, 2 e 4 podem rodar juntas com `"-Ppasta=run2"`, `run4` etc.; a 3 deve rodar sozinha. `BK_LUNAR=2` imita o Lunar. A tarefa `jogar` substitui o `runClient`, que não funciona no Gradle 8.
@@ -415,7 +415,8 @@ O mod usa em tempo de execução bibliotecas que já vêm com o jogo (LWJGL, Gso
 
 ### Testes da 2.2
 - No Minecraft de desenvolvimento, imitando o Lunar: geral 23 de 23, efeitos e sons 25 de 25, luvas, skins, contador e menu 36 de 36, galeria 3 de 3. Depois disso as texturas foram compactadas, a sombra passou a ser compartilhada e a versão mudou; esses arquivos finais só passaram pela parte de FPS (3 de 3, sem erro, com as quatro facas) e pelo visualizador. **Falta repetir as partes 1, 2, 4, 5 e 6 com eles.**
-- `CounterTest`: 31 de 31, incluindo mensagem forjada, abate de outro jogador, janela de 10 s e arquivo corrompido.
+- `CounterTest`: 47 de 47, incluindo mensagem forjada, abate de outro jogador, janela de 10 s e arquivo corrompido.
+- **2.2.1:** o primeiro abate real no Lunar não contou, porque a mensagem terminava em "PRIMEIRA KILL FINAL!". O padrão agora aceita esse final, "PRIMEIRA KILL!", "foi jogado no void por" e nick com símbolo colado; reconheceu as 466 mensagens de abate dos logs do usuário. O arquivo de padrões antigo é atualizado sozinho, e um abate seu que não contar deixa o motivo no log.
 - Skins antigas e Eclipse comparadas com a 2.1 no visualizador: diferença média de 1 nível em 255; no máximo 186 de 1,8 milhão de pixels passam de 8 níveis.
 - Dedos com luva (`check_gloves.py`): na maioria até 0,3 cm de contato; até 0,75 cm em um quadro rápido do saque da Butterfly.
 - **FPS não comparado:** a medição de 29/12/2026 foi feita com o CS2 aberto usando a placa de vídeo e não vale. Repetir a parte 3 na 2.1 e na 2.2 com outros jogos fechados; `BK_LUVA=1` mede com luvas.

@@ -3,7 +3,7 @@
 ![Animated knives in Minecraft: Butterfly, Bayonet, Karambit and Eclipse](docs/demo.gif)
 
 A client-side, **visual-only** mod for **Minecraft 1.8.9 (Forge)** that replaces your swords with animated 3D knives.
-In game and in the mod list it appears as **Butterfly Knife** (mod id `butterflyknife`). Current version: **2.2**.
+In game and in the mod list it appears as **Butterfly Knife** (mod id `butterflyknife`). Current version: **2.2.1**.
 
 **[Português](README.md)**
 
@@ -49,7 +49,7 @@ Change them in **Options > Controls > Knives (Butterfly Knife)**.
 
 ## Installation
 
-Download `ButterflyKnife-1.8.9-2.2.jar` from the **Releases** page. Keep only one version of the mod installed.
+Download `ButterflyKnife-1.8.9-2.2.1.jar` from the **Releases** page. Keep only one version of the mod installed.
 
 **Forge**
 1. Install Forge for Minecraft 1.8.9.
@@ -97,7 +97,7 @@ cd mod
 ./gradlew build
 ```
 
-On Windows PowerShell, use `.\gradlew.bat build`. The result is `mod/build/libs/ButterflyKnife-1.8.9-2.2.jar`; the `-dev` file is not for playing.
+On Windows PowerShell, use `.\gradlew.bat build`. The result is `mod/build/libs/ButterflyKnife-1.8.9-2.2.1.jar`; the `-dev` file is not for playing.
 
 The scripts in [`arte/`](arte) generate the meshes, textures, sounds and animation data. They run with Blender 4.2 and are not needed to compile.
 
