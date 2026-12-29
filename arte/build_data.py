@@ -22,7 +22,7 @@ w("knives/index.json", {"knives": ["butterfly", "bayonet", "karambit", "eclipse"
 S = {"steel": ("Aço Padrão", "Standard Steel"), "fade": ("Degradê", "Gradient"), "damascus": ("Aço Damasco", "Damascus Steel"),
      "matte_black": ("Preto Fosco", "Matte Black"), "red_metallic": ("Vermelho Metálico", "Metallic Red")}
 for k in ("butterfly", "bayonet", "karambit"):
-    w("knives/%s/skins.json" % k, {"skins": list(S)})
-    for s, (pt, en) in S.items(): w("knives/%s/skins/%s/skin.json" % (k, s), {"name": {"pt_BR": pt, "en_US": en}})
+    w("knives/%s/skins.json" % k, {"skins": list(S) + ["deep_blue", "emerald", "galaxy", "gold", "tempered", "marble", "smoke_pink", "widow"]})      # 6 a 13: build_skins.py
+    for s, (pt, en) in S.items(): w("knives/%s/skins/%s/skin.json" % (k, s), {"name": {"pt_BR": pt, "en_US": en}, "shade": "detail"})
 w("knives/eclipse/skins.json", {"skins": ["eclipse"]})
 w("knives/eclipse/skins/eclipse/skin.json", {"name": {"pt_BR": "Eclipse", "en_US": "Eclipse"}})

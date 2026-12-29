@@ -58,7 +58,7 @@ public final class Gfx {
     private final Map<String, Mesh> meshes = new HashMap<String, Mesh>(); private Mesh armClassic, armSlim, counter; private final Map<String, Skin> counterSkin = new LinkedHashMap<String, Skin>();
     private final Map<String, Skin> skins = new LinkedHashMap<String, Skin>(8, .75f, true);
     private final Map<String, Skin> gloveSkins = new LinkedHashMap<String, Skin>(4, .75f, true); private final Map<String, Tex> textures = new HashMap<String, Tex>(); private final Map<String, Mesh> gloveMeshes = new HashMap<String, Mesh>(); private final FloatBuffer bones = BufferUtils.createFloatBuffer(16 * GloveDef.MAX_BONES);
-    private int gloveProg, prog, glowProg, fxProg, fxVbo, blit, quad, env, fboMs, fboTex, rbColor, rbDepth, tex, fw, fh, white;
+    private int gloveProg, prog, layerProg, glowProg, fxProg, fxVbo, blit, quad, env, fboMs, fboTex, rbColor, rbDepth, tex, fw, fh, white;
     private final Map<Integer, Map<String, Integer>> unis = new HashMap<Integer, Map<String, Integer>>(); private Map<String, Integer> uni; private int using; private boolean ready;
     private final FloatBuffer fxBuf = BufferUtils.createFloatBuffer(Effects.MAX_VERTS * Effects.STRIDE);
     public float fov = 54, exposure = 1;
@@ -75,6 +75,7 @@ public final class Gfx {
         for (KnifeDef k : lib.knives.values()) if (k.fx != null && glowProg == 0) {        // facas com effects.json usam uma variante propria
             glowProg = program(lib.vsh, lib.fsh.replaceFirst("#version 120", "#version 120\n#define GLOW")); fxProg = program(lib.fxVsh, lib.fxFsh); fxVbo = GL15.glGenBuffers();
         }
+        for (KnifeDef k : lib.knives.values()) if (!k.layers.isEmpty() && layerProg == 0) layerProg = program(lib.vsh, lib.fsh.replaceFirst("#version 120", "#version 120\n#define LAYER"));
         blit = program("#version 120\nattribute vec3 aPos; varying vec2 uv; void main(){ uv=aPos.xy*.5+.5; gl_Position=vec4(aPos.xy,0.,1.); }",
                        "#version 120\nuniform sampler2D uTex; varying vec2 uv; void main(){ gl_FragColor=texture2D(uTex,uv); }");
         quad = GL15.glGenBuffers(); GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, quad);
@@ -138,7 +139,7 @@ public final class Gfx {
     /** Prepara a skin aos poucos: leitura em outra thread, um envio por quadro. true quando puder desenhar. */
     public boolean prepare(KnifeDef k, String skin) {
         String dir = "knives/" + k.id + "/skins/" + skin + "/";
-        return prepare(skins, 3, k.id + "/" + skin, dir + "color.png", dir + "material.png", k.normalMap, k.fx == null ? null : dir + "glow.png");
+        return prepare(skins, 3, k.id + "/" + skin, dir + "color.png", dir + "material.png" + (k.sharedShade.contains(skin) ? "|" + k.detailMap : ""), k.normalMap, k.layers.containsKey(skin) ? k.detailMap : k.fx == null ? null : dir + "glow.png");
     }
 
     public boolean prepare(GloveDef g) { String d = "gloves/" + g.id + "/"; return prepare(gloveSkins, 2, g.id, d + "color.png", d + "material.png", d + "normal.png"); }
@@ -147,6 +148,15 @@ public final class Gfx {
     public boolean prepareCounter() { return lib.counter != null && prepare(counterSkin, 1, "counter", "counter/color.png", "counter/material.png", "counter/normal.png"); }
 
     public boolean ready(GloveDef g) { Skin s = gloveSkins.get(g.id); return s != null && s.done(); }
+
+    /** "material.png|detail.png": a sombra, igual em todas as skins da faca, vem do canal B do segundo arquivo. */
+    private Library.Image load(String path) throws Exception {
+        int b = path.indexOf('|'); if (b < 0) return Library.image(src.open(path));
+        Library.Image m = Library.image(src.open(path.substring(0, b))), d = Library.image(src.open(path.substring(b + 1)));
+        if (m.w != d.w || m.h != d.h) throw new java.io.IOException("tamanhos diferentes: " + path);
+        for (int i = 0, n = m.w * m.h * 4; i < n; i += 4) m.rgba.put(i, (byte) Math.round(255 * .08f + .92f * (d.rgba.get(i + 2) & 255)));
+        return m;
+    }
 
     private boolean prepare(Map<String, Skin> sets, int keep, String key, String... path) {
         Skin s = sets.get(key);
@@ -157,7 +167,7 @@ public final class Gfx {
                 t.refs++; s.tex[i] = t;
             }
             s.job = io.submit(new Callable<Library.Image[]>() {
-                public Library.Image[] call() throws Exception { Library.Image[] r = new Library.Image[need.length]; for (int i = 0; i < r.length; i++) if (need[i] != null) r[i] = Library.image(src.open(need[i])); return r; }
+                public Library.Image[] call() throws Exception { Library.Image[] r = new Library.Image[need.length]; for (int i = 0; i < r.length; i++) if (need[i] != null) r[i] = load(need[i]); return r; }
             });
             sets.put(key, s);
         }
@@ -190,9 +200,9 @@ public final class Gfx {
         for (Tex t : textures.values()) if (t.id != 0) GL11.glDeleteTextures(t.id); textures.clear(); skins.clear(); gloveSkins.clear(); counterSkin.clear(); if (counter != null) GL15.glDeleteBuffers(counter.vbo); counter = null;
         for (Mesh m : meshes.values()) GL15.glDeleteBuffers(m.vbo); meshes.clear(); for (Mesh m : gloveMeshes.values()) GL15.glDeleteBuffers(m.vbo); gloveMeshes.clear(); if (gloveProg != 0) GL20.glDeleteProgram(gloveProg);
         if (ready) { GL15.glDeleteBuffers(armClassic.vbo); GL15.glDeleteBuffers(armSlim.vbo); GL15.glDeleteBuffers(quad); GL11.glDeleteTextures(env); GL11.glDeleteTextures(white); }
-        if (prog != 0) GL20.glDeleteProgram(prog); if (blit != 0) GL20.glDeleteProgram(blit);
+        if (prog != 0) GL20.glDeleteProgram(prog); if (layerProg != 0) GL20.glDeleteProgram(layerProg); if (blit != 0) GL20.glDeleteProgram(blit);
         if (glowProg != 0) { GL20.glDeleteProgram(glowProg); GL20.glDeleteProgram(fxProg); GL15.glDeleteBuffers(fxVbo); }
-        freeTarget(); ready = false; gloveProg = prog = blit = glowProg = fxProg = fxVbo = 0; unis.clear();
+        freeTarget(); ready = false; layerProg = gloveProg = prog = blit = glowProg = fxProg = fxVbo = 0; unis.clear();
     }
 
     private void freeTarget() {
@@ -260,7 +270,7 @@ public final class Gfx {
             GL11.glClearColor(0, 0, 0, 0); GL11.glClearDepth(1); GL11.glClear(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
 
             Skin glove = f.showArm && f.glove != null && f.tint != null ? gloveSkins.get(f.glove.id) : null; if (glove != null && !glove.done()) glove = null;
-            float[] proj = M.perspective(fov, (float) w / h, 1.2f, 400); uniforms(f, proj, s);
+            float[] proj = M.perspective(fov, (float) w / h, 1.2f, 400); uniforms(f, proj, s, f.knife.layers.get(skin));
 
             float[][] world = f.knife.rig.solve(f.pose, f.root);
             contact(f, world);
@@ -281,8 +291,12 @@ public final class Gfx {
         } finally { restore(); }
     }
 
-    private void uniforms(Frame f, float[] proj, Skin s) {
-        Effects e = f.effects ? f.knife.fx : null; use(e == null ? prog : glowProg); common(f, proj);
+    private void uniforms(Frame f, float[] proj, Skin s, float[] layer) {
+        Effects e = f.effects && layer == null ? f.knife.fx : null; use(layer != null ? layerProg : e == null ? prog : glowProg); common(f, proj);
+        if (layer != null) {
+            GL20.glUniform1i(loc("uDetail"), 5); bind(5, s.id(3)); GL20.glUniform4f(loc("uLayer"), layer[0], layer[1], layer[2], layer[3]);
+            GL20.glUniform4f(loc("uWear"), layer[4], layer[5], layer[6], layer[7]); GL20.glUniform1f(loc("uWorn"), layer[8]);
+        }
         if (e != null) {
             GL20.glUniform1i(loc("uGlow"), 5); bind(5, s.id(3)); GL20.glUniform1f(loc("uPhase"), (float) (2 * Math.PI * (f.time % e.period / e.period)));
             GL20.glUniform4f(loc("uFx"), e.level(f.pose, Effects.GLOW), e.level(f.pose, Effects.SWEEP), M.clamp(e.level(f.pose, Effects.POWER), 0, 1), e.pulse);
@@ -320,7 +334,7 @@ public final class Gfx {
             if (!ready) init();
             GL11.glDisable(GL11.GL_BLEND); GL11.glDisable(GL11.GL_ALPHA_TEST); GL11.glDisable(GL11.GL_COLOR_LOGIC_OP); GL11.glPolygonMode(GL11.GL_FRONT_AND_BACK, GL11.GL_FILL);
             GL11.glEnable(GL11.GL_DEPTH_TEST); GL11.glDepthFunc(GL11.GL_LEQUAL); GL11.glDepthMask(true); GL11.glEnable(GL11.GL_CULL_FACE); GL11.glCullFace(GL11.GL_BACK); GL11.glFrontFace(GL11.GL_CCW);
-            uniforms(f, proj, s); float[][] world = f.knife.rig.solve(f.pose, f.root); contact(f, world);
+            uniforms(f, proj, s, f.knife.layers.get(skin)); float[][] world = f.knife.rig.solve(f.pose, f.root); contact(f, world);
             GL20.glUniform1i(loc("uMode"), 0); bind(0, s.id(0)); bind(1, s.id(1)); bind(2, s.id(2));
             draw(f, world, meshes.get(f.knife.id), false, null); counter(f, world, proj);
         } finally { restore(); }

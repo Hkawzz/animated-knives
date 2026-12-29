@@ -8,13 +8,10 @@ ASSETS = os.path.normpath(os.path.join(HERE, "..", "mod", "src", "main", "resour
 CACHE = os.path.join(HERE, "cache")
 
 
-def png(path, a):
-    a = np.clip(a * 255 + .5, 0, 255).astype(np.uint8); h, w, c = a.shape
-    f = a.copy(); f[1:] -= a[:-1]                       # filtro "Up"
-    raw = np.concatenate([np.full((h, 1), 2, np.uint8), f.reshape(h, -1)], 1).tobytes()
-    ch = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    open(path, "wb").write(b"\x89PNG\r\n\x1a\n" + ch(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, {3: 2, 4: 6}[c], 0, 0, 0)) + ch(b"IDAT", zlib.compress(raw, 7)) + ch(b"IEND", b""))
+def png(path, a, step=(1,)):
+    """step = arredondamento por canal (de 255): encolhe o arquivo sem diferenca visivel."""
+    sys.path.insert(0, HERE); from artlib import png8
+    st = np.array(list(step) * a.shape[2], np.float32)[:a.shape[2]]; png8(path, np.clip(np.round(np.clip(a, 0, 1) * 255 / st) * st, 0, 255).astype(np.uint8))
 
 
 def smooth(a, b, x):
@@ -87,7 +84,7 @@ def build(kid, only):
         A[used] = np.clip(col, 0, 1)
         M[used] = np.stack([mix(ao, 1, .08), np.clip(rough, .04, 1), np.clip(metal, 0, 1)], -1)
         d = os.path.join(ASSETS, "knives", kid, "skins", skin)
-        png(os.path.join(d, "color.png"), A); png(os.path.join(d, "material.png"), np.round(M * 127) / 127)
+        M[..., 0] = 1; png(os.path.join(d, "color.png"), A, (5,)); png(os.path.join(d, "material.png"), M, (1, 8, 16))   # a sombra (R) vem do detail.png
 
     gray = lambda v: np.repeat(np.asarray(v, np.float32)[:, None], 3, 1)
     rgb = lambda *c: np.array(c, np.float32)[None, :]

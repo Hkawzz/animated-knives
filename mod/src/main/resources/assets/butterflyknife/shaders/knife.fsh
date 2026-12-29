@@ -17,6 +17,12 @@ uniform float uPhase;
 uniform vec3 uFrom, uTo;
 #endif
 
+#ifdef LAYER                       // skins em camadas: detalhe comum da faca + desenho e material da skin
+uniform sampler2D uDetail;         // R escovado, G desgaste das quinas, B sombra
+uniform vec4 uLayer, uWear;        // escovado na cor e na aspereza, verniz, relevo; cor e aspereza do metal exposto
+uniform float uWorn;
+#endif
+
 #ifdef GLOVE                       // cor aplicada por mascara: dominante, secundaria, neutra e linha
 uniform vec3 uPalette[4];
 #endif
@@ -80,12 +86,23 @@ void main() {
         vec3 m = texture2D(uMaterial, vUv).rgb;
 #endif
         ao = m.r; rough = m.g; metal = m.b;
+#ifdef LAYER
+        // skins em camadas so existem na faca (uMode 0); o braco usa o mesmo programa
+        vec3 dt = texture2D(uDetail, vUv).rgb; float tex = 1.0 / 2048.0, worn = dt.g * uWorn;
+        vec2 slope = vec2(texture2D(uMaterial, vUv + vec2(tex, 0.0)).r - texture2D(uMaterial, vUv - vec2(tex, 0.0)).r, texture2D(uMaterial, vUv + vec2(0.0, tex)).r - texture2D(uMaterial, vUv - vec2(0.0, tex)).r);
+        ao = mix(dt.b, 1.0, 0.08); base *= (1.0 + uLayer.x * (dt.r - 0.5) * 2.0) * (1.0 - 0.35 * (1.0 - smoothstep(0.25, 0.8, dt.b)));
+        rough = clamp(rough + uLayer.y * (dt.r - 0.5) * 2.0, 0.05, 1.0);
+        base = mix(base, uWear.rgb, worn); rough = mix(rough, uWear.a, worn); metal = mix(metal, 1.0, worn); emit *= 1.0 - worn;
+#endif
         vec3 dp1 = dFdx(vPos), dp2 = dFdy(vPos);
         vec2 du1 = dFdx(vUv), du2 = dFdy(vUv);
         vec3 p2 = cross(dp2, N), p1 = cross(N, dp1);
         vec3 T = p2 * du1.x + p1 * du2.x, B = p2 * du1.y + p1 * du2.y;
         float k = max(dot(T, T), dot(B, B));
         vec3 n = texture2D(uNormal, vUv).xyz * 2.0 - 1.0;
+#ifdef LAYER
+        n.xy -= slope * uLayer.w; n = normalize(n);
+#endif
         if (k > 1e-20) N = normalize((T * n.x + B * n.y) * inversesqrt(k) + N * n.z);
         ao *= mix(1.0, smoothstep(0.6, 4.6, d), 0.62 * uGrip);
     } else if (uMode == 4) {
@@ -126,6 +143,12 @@ void main() {
     float fz = pow(1.0 - nv, 3.0);
     spec = spec * (1.0 - 0.75 * sheen) + sheen * fz * (0.20 + base * 0.55) * strip(dirUv(Nw), 5.0) * ao;
     diff *= 1.0 - 0.18 * sheen * nv;
+#endif
+#ifdef LAYER
+    if (uMode == 0) {                  // verniz transparente por cima: reflexo nitido, sem o relevo de baixo
+        float fc = (0.04 + 0.96 * pow(1.0 - nv, 5.0)) * uLayer.z; vec3 Rs = uViewToWorld * reflect(-V, N);
+        diff *= 1.0 - fc; spec = spec * (1.0 - fc) + envSpec(Rs, 0.04) * fc * so + vec3(1.2) * pow(nh, 900.0) * uLayer.z * shade + softbox * 0.10 * uLayer.z;
+    }
 #endif
     vec3 light = pow(texture2D(uLightmap, uLight).rgb, vec3(2.0));
     vec3 c = (diff + spec) * light * uExposure;

@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -21,6 +22,8 @@ public final class KnifeDef {
     /** Ajustes dos dedos para a mao com luva (gloves/fit/ID.json): abrem o minimo para nao atravessar a faca. */
     public final Map<String, Clip> fit = new LinkedHashMap<String, Clip>();
     public final Map<String, JsonObject> skins = new LinkedHashMap<String, JsonObject>();
+    /** Skins em camadas ("layer" no skin.json): cor e aspereza do escovado; metal exposto (cor, aspereza, quanto); verniz; relevo. */
+    public final Map<String, float[]> layers = new LinkedHashMap<String, float[]>(); public String detailMap; /** Skins cuja sombra (canal R do material) vem do detail.png da faca. */ public final Set<String> sharedShade = new HashSet<String>();
     public Map<String, float[]> mesh;
     public String normalMap; public Effects fx; public String warning;
     /** Onde o contador de abates fica preso (counter.json): junta e matriz local. Sem o arquivo, a faca nao tem contador. */
@@ -64,7 +67,15 @@ public final class KnifeDef {
             k.counterAt = M.rigid(M.qBasis(new float[] {r[0], r[1], r[2]}, new float[] {r[3], r[4], r[5]}), 0, p[0], p[1], p[2]); for (int i = 0; i < 12; i++) k.counterAt[i] *= z; k.counterJoint = j;
         } catch (IOException e) { /* faca sem contador */ }
         catch (RuntimeException e) { k.warning = "counter.json ignorado: " + e; }
-        for (String sk : ids(s, dir + "skins.json", "skins")) k.skins.put(sk, json(s.open(dir + "skins/" + sk + "/skin.json")));
+        for (String sk : ids(s, dir + "skins.json", "skins")) {
+            JsonObject j = json(s.open(dir + "skins/" + sk + "/skin.json"));
+            if (j.has("layer")) {
+                JsonObject l = j.getAsJsonObject("layer"); float[] b = Rig.floats(l.get("brush")), w = Rig.floats(l.get("wear"));
+                k.layers.put(sk, new float[] {b[0], b[1], l.get("coat").getAsFloat(), l.get("bump").getAsFloat(), w[0], w[1], w[2], w[3], w[4]}); k.detailMap = dir + "detail.png";
+            }
+            if (j.has("shade")) { k.sharedShade.add(sk); k.detailMap = dir + "detail.png"; }
+            k.skins.put(sk, j);
+        }
         if (k.skins.isEmpty()) throw new IOException(id + ": nenhuma skin");
         return k;
     }

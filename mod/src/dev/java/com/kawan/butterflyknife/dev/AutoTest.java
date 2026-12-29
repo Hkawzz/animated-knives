@@ -241,7 +241,7 @@ public class AutoTest {
 
     /** Luvas e contador no jogo de verdade, de dia e de noite. */
     private void gallery() {
-        final String[] knives = {"butterfly", "bayonet", "karambit", "eclipse"}, g = {"sport", "moto", "wraps"}, c = {"red", "white", "black", "blue"}; final double[] at = {2.4, 2.8, 2.8, 2.5};
+        final String[] knives = {"butterfly", "bayonet", "karambit", "eclipse"}, g = {"sport", "moto", "wraps"}, c = {"red", "white", "black", "blue"}; final double[] at = {2.4, 1.2, 1.4, 1.4};
         for (final String light : new String[] {"dia", "noite"}) {
             add(.1, light, new Act() { public void run() { cmd("/time set " + (light.equals("dia") ? 5000 : 18000)); } });
             for (int k = 0; k < 4; k++) for (int i = 0; i < 3; i++) {
