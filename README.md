@@ -3,7 +3,7 @@
 ![Facas animadas no Minecraft: Butterfly, Bayonet, Karambit e Eclipse](docs/demo.gif)
 
 Mod de cliente, **só visual**, para **Minecraft 1.8.9 (Forge)**, que troca suas espadas por facas 3D animadas.
-No jogo e na lista de mods ele aparece como **Butterfly Knife** (id `butterflyknife`). Versão atual: **2.1**.
+No jogo e na lista de mods ele aparece como **Butterfly Knife** (id `butterflyknife`). Versão atual: **2.2**.
 
 **[English](README.en.md)**
 
@@ -14,6 +14,8 @@ No jogo e na lista de mods ele aparece como **Butterfly Knife** (id `butterflykn
 - A sua faca também aparece em terceira pessoa e no boneco do inventário, parada, sem essas animações.
 - A luz acompanha o jogo: noite, cavernas, tochas e gama.
 - A Eclipse tem brilho, rastro, partículas, halo e sons próprios.
+- Três luvas (esportiva, motociclista e faixas) em quatro cores, com malha própria que acompanha os dedos.
+- **Kill Counter**: módulo eletrônico preso à faca que conta seus abates com espada, lendo só o chat. Um total por faca.
 - Dá para criar facas e skins novas só com arquivos de dados, sem código. Veja as [notas técnicas](docs/TECHNICAL.md).
 
 **É só visual.** Não muda alcance, hitbox, dano nem velocidade de ataque, e não envia pacotes próprios. Os outros jogadores continuam vendo uma espada normal, e você continua vendo espadas normais na mão deles.
@@ -22,9 +24,9 @@ No jogo e na lista de mods ele aparece como **Butterfly Knife** (id `butterflykn
 
 | Faca | Skins |
 |---|---|
-| Butterfly Knife | Aço Padrão, Degradê, Aço Damasco, Preto Fosco, Vermelho Metálico |
-| Bayonet | Aço Padrão, Degradê, Aço Damasco, Preto Fosco, Vermelho Metálico |
-| Karambit | Aço Padrão, Degradê, Aço Damasco, Preto Fosco, Vermelho Metálico |
+| Butterfly Knife | Aço Padrão, Degradê, Aço Damasco, Preto Fosco, Vermelho Metálico, Azul Metálico, Verde Esmeralda, Roxo Galáxia, Dourado, Aço Temperado, Marmorizado, Rosa Fumê, Viúva Negra |
+| Bayonet | Aço Padrão, Degradê, Aço Damasco, Preto Fosco, Vermelho Metálico, Azul Metálico, Verde Esmeralda, Roxo Galáxia, Dourado, Aço Temperado, Marmorizado, Rosa Fumê, Viúva Negra |
+| Karambit | Aço Padrão, Degradê, Aço Damasco, Preto Fosco, Vermelho Metálico, Azul Metálico, Verde Esmeralda, Roxo Galáxia, Dourado, Aço Temperado, Marmorizado, Rosa Fumê, Viúva Negra |
 | Eclipse | Eclipse (skin única, com efeitos e sons) |
 
 ## Teclas
@@ -33,7 +35,10 @@ No jogo e na lista de mods ele aparece como **Butterfly Knife** (id `butterflykn
 |---|---|
 | **F** | Inspecionar a faca |
 | **V** | Trocar de faca |
-| **G** | Trocar a skin (na Eclipse, só mostra o nome) |
+| **G** / **Shift+G** | Próxima skin / skin anterior (na Eclipse, só mostra o nome) |
+| **U** | Trocar o modelo de luva (inclui sem luvas) |
+| **,** (vírgula) | Trocar a cor da luva |
+| **.** (ponto) | Opções do Kill Counter: ligar, desligar e zerar |
 | *sem tecla* | Recarregar os arquivos das facas (F3+T também faz isso) |
 
 Mudam em **Opções > Controles > Facas (Butterfly Knife)**.
@@ -46,7 +51,7 @@ Mudam em **Opções > Controles > Facas (Butterfly Knife)**.
 
 ## Instalação
 
-Baixe `ButterflyKnife-1.8.9-2.1.jar` na página de [**Releases**](https://github.com/Hkawzz/animated-knives/releases). Deixe só uma versão do mod instalada.
+Baixe `ButterflyKnife-1.8.9-2.2.jar` na página de [**Releases**](https://github.com/Hkawzz/animated-knives/releases). Deixe só uma versão do mod instalada.
 
 **Forge**
 1. Instale o Forge para o Minecraft 1.8.9.
@@ -68,12 +73,18 @@ As escolhas ficam em `config/butterflyknife.properties`, dentro de `.minecraft` 
 | `arm` | `false` esconde o braço |
 | `effects` | `false` desliga os efeitos da Eclipse |
 | `sounds` | `false` desliga os sons da Eclipse |
+| `counter` | `false` desliga o Kill Counter |
+
+### Kill Counter em outros servidores
+
+As frases de abate ficam em `config/butterflyknife-kills.json`, uma lista de padrões por servidor. O padrão inicial reconhece `Fulano morreu para Beltrano.` e variações. Um abate só conta se a linha inteira casar, se o autor for você e se a vítima levou um golpe seu com espada nos últimos 10 segundos. Os totais ficam em `config/butterflyknife-kills.properties`.
 
 ## Problemas conhecidos
 
 - O brilho de encantamento não aparece na faca.
 - Em terceira pessoa a faca é maior que o real e não tem inspeção nem efeitos.
-- Os dedos são em blocos, com um encaixe imperfeito na base do polegar.
+- Sem luvas, os dedos são em blocos.
+- As luvas só aparecem em primeira pessoa.
 - No segundo ataque da Bayonet, o antebraço cobre boa parte da lâmina.
 - Na Karambit, a mão cobre quase todo o cabo na pose parada.
 - A luz da Eclipse não ilumina a mão nem o cenário.
@@ -92,7 +103,7 @@ cd mod
 ./gradlew build
 ```
 
-No PowerShell do Windows, use `.\gradlew.bat build`. O resultado é `mod/build/libs/ButterflyKnife-1.8.9-2.1.jar`; o arquivo `-dev` não serve para jogar.
+No PowerShell do Windows, use `.\gradlew.bat build`. O resultado é `mod/build/libs/ButterflyKnife-1.8.9-2.2.jar`; o arquivo `-dev` não serve para jogar.
 
 Os scripts em [`arte/`](arte) geram as malhas, texturas, sons e dados de animação. Eles rodam com o Blender 4.2 e não são necessários para compilar.
 

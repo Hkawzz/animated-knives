@@ -1,4 +1,4 @@
-# Notas técnicas: Butterfly Knife 2.1
+# Notas técnicas: Butterfly Knife 2.2
 
 Mod só visual, de cliente, para Forge 1.8.9 (modid `butterflyknife`).
 
@@ -251,7 +251,10 @@ Em terceira pessoa a faca fica aberta e parada: acompanha o braço, mas não toc
 |---|---|
 | F | Inspecionar |
 | V | Trocar de faca: Butterfly, Bayonet, Karambit, Eclipse |
-| G | Trocar a skin (na Eclipse, só mostra o nome) |
+| G / Shift+G | Próxima skin / skin anterior (na Eclipse, só mostra o nome) |
+| U | Trocar o modelo de luva, incluindo sem luvas |
+| vírgula | Trocar a cor da luva |
+| ponto | Opções do Kill Counter |
 | sem tecla | Recarregar arquivos das facas |
 
 - Mudam em Opções > Controles > "Facas (Butterfly Knife)".
@@ -287,7 +290,7 @@ Com o JDK 17 em `JAVA_HOME` e um JDK 8 instalado, na pasta `mod`:
 .\gradlew.bat build
 ```
 
-- Resultado: `mod/build/libs/ButterflyKnife-1.8.9-2.1.jar` (103 MB). O arquivo `-dev` não serve para jogar.
+- Resultado: `mod/build/libs/ButterflyKnife-1.8.9-2.2.jar` (99 MB). O arquivo `-dev` não serve para jogar.
 - Se o Gradle não achar o JDK 8, informe a pasta: `"-Porg.gradle.java.installations.paths=<pasta do JDK 8>"`.
 - O SHA-256 muda a cada compilação, porque o jar guarda data e hora. Para comparar dois jars, compare o conteúdo dos arquivos internos.
 - Teste automático no jogo: `.\gradlew.bat jogar "-Pautotest"`. A variável `BK_PARTE` escolhe uma parte: 1 geral, 2 efeitos e sons, 4 imagens das facas novas, 3 FPS. As partes 1, 2 e 4 podem rodar juntas com `"-Ppasta=run2"`, `run4` etc.; a 3 deve rodar sozinha. `BK_LUNAR=2` imita o Lunar. A tarefa `jogar` substitui o `runClient`, que não funciona no Gradle 8.
@@ -361,7 +364,7 @@ Diferenças de 1% a 3% são menores que a variação entre medições iguais, en
 ### Limitações conhecidas
 - Exige OpenGL 3.0; sem isso, fica a espada normal.
 - O brilho de encantamento não aparece na faca.
-- Dedos em blocos, com um encaixe imperfeito na base do polegar.
+- Sem luvas, os dedos são em blocos; a base do polegar foi fechada na 2.2.
 - No segundo ataque da bayonet, o antebraço cobre boa parte da lâmina.
 - Em terceira pessoa a faca é maior que o real, para ficar visível, e não tem inspeção nem efeitos.
 - Na Karambit, a mão cobre quase todo o cabo na pose parada.
@@ -389,3 +392,31 @@ Ferramentas usadas, não distribuídas com o mod (licenças citadas de conhecime
 | Minecraft Forge | LGPL 2.1 |
 
 O mod usa em tempo de execução bibliotecas que já vêm com o jogo (LWJGL, Gson, Log4j) e não as inclui.
+
+## 9. Novidades da 2.2
+
+### Luvas
+- Três modelos (`sport`, `moto`, `wraps`) e quatro cores (`red`, `white`, `black`, `blue`). Malha própria com pesos por osso, então as dobras seguem os dedos. Só em primeira pessoa.
+- `gloves/<modelo>/`: `model.obj`, `color.png` (R luminosidade, G e B máscaras de cor, A desgaste), `material.png` (R sombra, G aspereza, B metal, A brilho de tecido) e `normal.png`, em 2048x2048. `gloves/colors.json` define as cores; `gloves/index.json`, a ordem.
+- `gloves/fit/<faca>.json` guarda as animações com os dedos reposicionados para a espessura da luva (gerado por `arte/fit_gloves.py`). Sem luva, valem as animações originais.
+- Escolha salva em `glove` e `gloveColor`.
+
+### Kill Counter
+- `counter/` tem a malha, as texturas e o visor de seis dígitos. `knives/<faca>/counter.json` diz a peça, a posição, a rotação e a escala.
+- `core/KillCounter` é lógica pura. Conta quando a linha inteira do chat casa com um padrão do servidor, o autor é o jogador e a vítima levou um golpe de espada dele há no máximo 10 s. Mensagem escrita por outro jogador traz o nome dele na frente e não casa. Nada é enviado ao servidor.
+- Padrões: `config/butterflyknife-kills.json`. Totais: `config/butterflyknife-kills.properties`. Opções: tecla ponto.
+- O golpe é lido do evento de ataque do Forge, com uma segunda via pelo clique com o alvo na mira.
+
+### Skins novas
+- São 13 por faca. As oito novas são em camadas: `skin.json` traz `layer` (`brush`, `wear`, `coat`, `bump`), e o escovado, o desgaste das quinas e a sombra vêm do `detail.png` da faca. Em `color.png`, alfa menor que 1 acende o ponto; `material.png` guarda altura (R), aspereza (G) e metal (B).
+- Aço Temperado, Marmorizado, Rosa Fumê e Viúva Negra entraram no lugar de Branco Gelo, Rosa Neon, Lava e Camuflagem Digital, a pedido do usuário, para lembrar mais os acabamentos de faca do CS2. Só o tipo de acabamento serviu de referência; desenhos e nomes são próprios.
+- Nas cinco antigas, `"shade": "detail"` indica que a sombra, igual em todas, também vem do `detail.png`.
+- Os PNGs antigos foram regravados com arredondamento de até 2 níveis em 255 na cor (`arte/optimize_png.py`).
+
+### Testes da 2.2
+- No Minecraft de desenvolvimento, imitando o Lunar: geral 23 de 23, efeitos e sons 25 de 25, luvas, skins, contador e menu 36 de 36, galeria 3 de 3. Depois disso as texturas foram compactadas, a sombra passou a ser compartilhada e a versão mudou; esses arquivos finais só passaram pela parte de FPS (3 de 3, sem erro, com as quatro facas) e pelo visualizador. **Falta repetir as partes 1, 2, 4, 5 e 6 com eles.**
+- `CounterTest`: 31 de 31, incluindo mensagem forjada, abate de outro jogador, janela de 10 s e arquivo corrompido.
+- Skins antigas e Eclipse comparadas com a 2.1 no visualizador: diferença média de 1 nível em 255; no máximo 186 de 1,8 milhão de pixels passam de 8 níveis.
+- Dedos com luva (`check_gloves.py`): na maioria até 0,3 cm de contato; até 0,75 cm em um quadro rápido do saque da Butterfly.
+- **FPS não comparado:** a medição de 29/12/2026 foi feita com o CS2 aberto usando a placa de vídeo e não vale. Repetir a parte 3 na 2.1 e na 2.2 com outros jogos fechados; `BK_LUVA=1` mede com luvas.
+- Não verificado: a 2.2 no Lunar, a leitura do golpe ali e um abate real em servidor.

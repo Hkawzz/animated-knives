@@ -3,7 +3,7 @@
 ![Animated knives in Minecraft: Butterfly, Bayonet, Karambit and Eclipse](docs/demo.gif)
 
 A client-side, **visual-only** mod for **Minecraft 1.8.9 (Forge)** that replaces your swords with animated 3D knives.
-In game and in the mod list it appears as **Butterfly Knife** (mod id `butterflyknife`). Current version: **2.1**.
+In game and in the mod list it appears as **Butterfly Knife** (mod id `butterflyknife`). Current version: **2.2**.
 
 **[Português](README.md)**
 
@@ -22,9 +22,9 @@ In game and in the mod list it appears as **Butterfly Knife** (mod id `butterfly
 
 | Knife | Skins |
 |---|---|
-| Butterfly Knife | Standard Steel, Gradient, Damascus Steel, Matte Black, Metallic Red |
-| Bayonet | Standard Steel, Gradient, Damascus Steel, Matte Black, Metallic Red |
-| Karambit | Standard Steel, Gradient, Damascus Steel, Matte Black, Metallic Red |
+| Butterfly Knife | Standard Steel, Gradient, Damascus Steel, Matte Black, Metallic Red, Metallic Blue, Emerald Green, Galaxy Purple, Gold, Tempered Steel, Marbled, Smoked Pink, Black Widow |
+| Bayonet | Standard Steel, Gradient, Damascus Steel, Matte Black, Metallic Red, Metallic Blue, Emerald Green, Galaxy Purple, Gold, Tempered Steel, Marbled, Smoked Pink, Black Widow |
+| Karambit | Standard Steel, Gradient, Damascus Steel, Matte Black, Metallic Red, Metallic Blue, Emerald Green, Galaxy Purple, Gold, Tempered Steel, Marbled, Smoked Pink, Black Widow |
 | Eclipse | Eclipse (single skin, with effects and sounds) |
 
 ## Keys
@@ -33,7 +33,10 @@ In game and in the mod list it appears as **Butterfly Knife** (mod id `butterfly
 |---|---|
 | **F** | Inspect the knife |
 | **V** | Switch knife |
-| **G** | Switch skin (on the Eclipse it only shows the name) |
+| **G** / **Shift+G** | Next / previous skin (on the Eclipse it only shows the name) |
+| **U** | Switch glove model (includes no gloves) |
+| **,** (comma) | Switch glove color |
+| **.** (period) | Kill Counter options: on, off and reset |
 | *unbound* | Reload the knife files (F3+T also does it) |
 
 Change them in **Options > Controls > Knives (Butterfly Knife)**.
@@ -46,7 +49,7 @@ Change them in **Options > Controls > Knives (Butterfly Knife)**.
 
 ## Installation
 
-Download `ButterflyKnife-1.8.9-2.1.jar` from the **Releases** page. Keep only one version of the mod installed.
+Download `ButterflyKnife-1.8.9-2.2.jar` from the **Releases** page. Keep only one version of the mod installed.
 
 **Forge**
 1. Install Forge for Minecraft 1.8.9.
@@ -73,7 +76,9 @@ Your choices are saved in `config/butterflyknife.properties` inside `.minecraft`
 
 - The enchantment glint does not show on the knife.
 - In third person the knife is larger than life and has no inspect animation or effects.
-- The hand has blocky fingers, with an imperfect joint at the base of the thumb.
+- Without gloves, the fingers are blocky.
+- Gloves only show in first person.
+- The Kill Counter only knows the kill messages listed in `config/butterflyknife-kills.json` (Portuguese ones by default).
 - On the Bayonet's second attack, the forearm covers much of the blade.
 - On the Karambit, the hand covers almost all of the handle while idle.
 - The Eclipse glow does not light the hand or the world.
@@ -92,7 +97,7 @@ cd mod
 ./gradlew build
 ```
 
-On Windows PowerShell, use `.\gradlew.bat build`. The result is `mod/build/libs/ButterflyKnife-1.8.9-2.1.jar`; the `-dev` file is not for playing.
+On Windows PowerShell, use `.\gradlew.bat build`. The result is `mod/build/libs/ButterflyKnife-1.8.9-2.2.jar`; the `-dev` file is not for playing.
 
 The scripts in [`arte/`](arte) generate the meshes, textures, sounds and animation data. They run with Blender 4.2 and are not needed to compile.
 
