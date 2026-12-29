@@ -40,6 +40,7 @@ public final class Gfx {
         public int lightmapTex, skinTex; public float lightU = .97f, lightV = .97f;
         public boolean slim, showArm = true, showSleeve = true; public float r = 1, g = 1, b = 1;
         public GloveDef glove; public GloveDef.Tint tint;                   // null = mao sem luva
+        public int kills = -1; public float pulse;                          // contador de abates; negativo = desligado
         public boolean effects = true; public double time; public Effects.Trail trail;
     }
 
@@ -54,7 +55,7 @@ public final class Gfx {
     private final FloatBuffer buf = BufferUtils.createFloatBuffer(16);
     private final IntBuffer ints = BufferUtils.createIntBuffer(16);
     private final Library lib; private final Source src; private final int wantedSamples;
-    private final Map<String, Mesh> meshes = new HashMap<String, Mesh>(); private Mesh armClassic, armSlim;
+    private final Map<String, Mesh> meshes = new HashMap<String, Mesh>(); private Mesh armClassic, armSlim, counter; private final Map<String, Skin> counterSkin = new LinkedHashMap<String, Skin>();
     private final Map<String, Skin> skins = new LinkedHashMap<String, Skin>(8, .75f, true);
     private final Map<String, Skin> gloveSkins = new LinkedHashMap<String, Skin>(4, .75f, true); private final Map<String, Tex> textures = new HashMap<String, Tex>(); private final Map<String, Mesh> gloveMeshes = new HashMap<String, Mesh>(); private final FloatBuffer bones = BufferUtils.createFloatBuffer(16 * GloveDef.MAX_BONES);
     private int gloveProg, prog, glowProg, fxProg, fxVbo, blit, quad, env, fboMs, fboTex, rbColor, rbDepth, tex, fw, fh, white;
@@ -85,6 +86,7 @@ public final class Gfx {
             gloveProg = program(lib.vsh.replaceFirst("#version 120", "#version 120\n#define SKIN"), lib.fsh.replaceFirst("#version 120", "#version 120\n#define GLOVE"));
             for (GloveDef g : lib.gloves.values()) gloveMeshes.put(g.id, upload(g.mesh, GloveDef.STRIDE));
         }
+        if (lib.counter != null) counter = upload(lib.counter, 8);
         env = texture(lib.env, false);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
         Library.Image w = new Library.Image(); w.w = w.h = 1; w.rgba = BufferUtils.createByteBuffer(4); w.rgba.putInt(-1); w.rgba.flip(); white = texture(w, false);
@@ -141,6 +143,9 @@ public final class Gfx {
 
     public boolean prepare(GloveDef g) { String d = "gloves/" + g.id + "/"; return prepare(gloveSkins, 2, g.id, d + "color.png", d + "material.png", d + "normal.png"); }
 
+    /** Textura do contador; pode ser chamado a cada quadro. */
+    public boolean prepareCounter() { return lib.counter != null && prepare(counterSkin, 1, "counter", "counter/color.png", "counter/material.png", "counter/normal.png"); }
+
     public boolean ready(GloveDef g) { Skin s = gloveSkins.get(g.id); return s != null && s.done(); }
 
     private boolean prepare(Map<String, Skin> sets, int keep, String key, String... path) {
@@ -182,7 +187,7 @@ public final class Gfx {
 
     public void dispose() {
         io.shutdownNow();
-        for (Tex t : textures.values()) if (t.id != 0) GL11.glDeleteTextures(t.id); textures.clear(); skins.clear(); gloveSkins.clear();
+        for (Tex t : textures.values()) if (t.id != 0) GL11.glDeleteTextures(t.id); textures.clear(); skins.clear(); gloveSkins.clear(); counterSkin.clear(); if (counter != null) GL15.glDeleteBuffers(counter.vbo); counter = null;
         for (Mesh m : meshes.values()) GL15.glDeleteBuffers(m.vbo); meshes.clear(); for (Mesh m : gloveMeshes.values()) GL15.glDeleteBuffers(m.vbo); gloveMeshes.clear(); if (gloveProg != 0) GL20.glDeleteProgram(gloveProg);
         if (ready) { GL15.glDeleteBuffers(armClassic.vbo); GL15.glDeleteBuffers(armSlim.vbo); GL15.glDeleteBuffers(quad); GL11.glDeleteTextures(env); GL11.glDeleteTextures(white); }
         if (prog != 0) GL20.glDeleteProgram(prog); if (blit != 0) GL20.glDeleteProgram(blit);
@@ -260,7 +265,7 @@ public final class Gfx {
             float[][] world = f.knife.rig.solve(f.pose, f.root);
             contact(f, world);
             GL20.glUniform1i(loc("uMode"), 0); bind(0, s.id(0)); bind(1, s.id(1)); bind(2, s.id(2));
-            draw(f, world, meshes.get(f.knife.id), false, null);
+            draw(f, world, meshes.get(f.knife.id), false, null); counter(f, world, proj);
             if (f.showArm && f.skinTex != 0) { bind(0, f.skinTex); draw(f, glove == null ? world : shifted(f, world), f.slim ? armSlim : armClassic, true, "sleeve"); }
             if (glove != null) glove(f, world, proj, glove);
             if (f.effects && f.knife.fx != null) effects(f, world, proj);
@@ -317,7 +322,7 @@ public final class Gfx {
             GL11.glEnable(GL11.GL_DEPTH_TEST); GL11.glDepthFunc(GL11.GL_LEQUAL); GL11.glDepthMask(true); GL11.glEnable(GL11.GL_CULL_FACE); GL11.glCullFace(GL11.GL_BACK); GL11.glFrontFace(GL11.GL_CCW);
             uniforms(f, proj, s); float[][] world = f.knife.rig.solve(f.pose, f.root); contact(f, world);
             GL20.glUniform1i(loc("uMode"), 0); bind(0, s.id(0)); bind(1, s.id(1)); bind(2, s.id(2));
-            draw(f, world, meshes.get(f.knife.id), false, null);
+            draw(f, world, meshes.get(f.knife.id), false, null); counter(f, world, proj);
         } finally { restore(); }
     }
 
@@ -345,6 +350,21 @@ public final class Gfx {
             mat4("uModel", world[j.index]); GL11.glDrawArrays(GL11.GL_TRIANGLES, r[0], r[1]);
         }
         for (int i = 0; i < 3; i++) GL20.glDisableVertexAttribArray(i);
+    }
+
+    private static final int[] SEGMENTS = {63, 6, 91, 79, 102, 109, 125, 7, 127, 111};
+
+    /** Modulo do contador: corpo com texturas proprias e visor de seis digitos calculado no shader. */
+    private void counter(Frame f, float[][] world, float[] proj) {
+        Skin s = counterSkin.get("counter"); int j = f.knife.counterJoint;
+        if (f.kills < 0 || j < 0 || counter == null || s == null || !s.done() || world[j] == null) return;
+        int back = using; use(prog); common(f, proj); contact(f, world); mat4("uModel", M.mul(world[j], f.knife.counterAt)); GL20.glUniform1f(loc("uPulse"), f.pulse);
+        buf.clear(); int n = Math.min(f.kills, KillCounter.MAX), p = 100000; for (int i = 0; i < 6; i++, p /= 10) buf.put(SEGMENTS[n / p % 10] + (n < p && i < 5 ? 128 : 0)); buf.flip(); GL20.glUniform1(loc("uDigits"), buf);
+        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, counter.vbo); for (int i = 0; i < 3; i++) { GL20.glEnableVertexAttribArray(i); GL20.glVertexAttribPointer(i, i == 2 ? 2 : 3, GL11.GL_FLOAT, false, 32, i * 12); }
+        for (int i = 0; i < 3; i++) bind(i, s.id(i));
+        int[] a = counter.parts.get("body"), b = counter.parts.get("screen"); GL20.glUniform1i(loc("uMode"), 0); if (a != null) GL11.glDrawArrays(GL11.GL_TRIANGLES, a[0], a[1]);
+        GL20.glUniform1i(loc("uMode"), 4); if (b != null) GL11.glDrawArrays(GL11.GL_TRIANGLES, b[0], b[1]);
+        for (int i = 0; i < 3; i++) GL20.glDisableVertexAttribArray(i); GL20.glUniform1f(loc("uPulse"), 0); use(back);
     }
 
     /** Com luva, a mao da skin some e o antebraco comeca dentro do cano. */

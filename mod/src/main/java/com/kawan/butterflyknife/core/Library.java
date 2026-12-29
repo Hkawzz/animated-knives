@@ -16,7 +16,7 @@ public final class Library {
     public final Map<String, KnifeDef> knives = new LinkedHashMap<String, KnifeDef>();
     public final Map<String, String> errors = new LinkedHashMap<String, String>();
     public final Map<String, GloveDef> gloves = new LinkedHashMap<String, GloveDef>(); public final Map<String, GloveDef.Tint> tints = new LinkedHashMap<String, GloveDef.Tint>();
-    public Map<String, float[]> armClassic, armSlim; public JsonObject view; public Image env; public String vsh, fsh, fxVsh, fxFsh;
+    public Map<String, float[]> armClassic, armSlim, counter; public JsonObject view; public Image env; public String vsh, fsh, fxVsh, fxFsh;
 
     public static final class Image { public int w, h; public ByteBuffer rgba; }
 
@@ -31,6 +31,7 @@ public final class Library {
             catch (Exception e) { l.errors.put(id, e.toString()); }     // uma faca quebrada nao derruba as outras
         }
         l.gloves.putAll(GloveDef.load(s, arm, l.tints, l.errors));        // luva com erro: fica a mao de sempre
+        try { l.counter = Obj.load(s.open("counter/model.obj")); } catch (Exception e) { l.errors.put("counter", e.toString()); }      // sem contador, facas normais
         if (l.knives.isEmpty()) throw new IOException("nenhuma faca carregada: " + l.errors);
         return l;
     }

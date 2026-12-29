@@ -70,7 +70,7 @@ def simplify(t, v, tol):
 def fit(a):
     kid, name = a; an = rig.load("knives/%s/animations.json" % kid); cl = an["clips"][name]; r = rig.Rig(kid); clip = rig.Clip(an["base"], cl); L = cl["length"]; ts = np.linspace(0, L, max(2, int(round(L / STEP)) + 1)); pts = surface("knives/%s/model.obj" % kid, 1500)
     c = os.path.join(rig.ASSETS, "knives", kid, "counter.json")
-    if os.path.exists(c): j = rig.load("knives/%s/counter.json" % kid); q = np.concatenate(list(surface("counter/model.obj", 300).values())) * j.get("scale", 1); pts["contador:" + j["joint"]] = ((rig.mat(rig.euler(*j["rot"])) @ q.T).T + j["pos"]).astype(F)
+    if os.path.exists(c): j = rig.load("knives/%s/counter.json" % kid); q = np.concatenate(list(surface("counter/model.obj", 300).values())) * j.get("scale", 1); pts["contador:" + j["joint"]] = ((rig.mat(rig.torot(j["rot"])) @ q.T).T + j["pos"]).astype(F)
     H, fr = [], []
     for t in ts:
         W = r.solve(clip.pose(t), hand=1); R, T = W["hand"]; H.append((np.concatenate([(W[k.split(":")[-1]][0] @ v.T).T + W[k.split(":")[-1]][1] for k, v in pts.items()]) - T) @ R); wr = R @ np.array([1.7, 0, 4.7]) + T; fr.append((R, T, wr))

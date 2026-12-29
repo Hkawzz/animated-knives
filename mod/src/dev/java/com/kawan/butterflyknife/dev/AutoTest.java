@@ -64,7 +64,7 @@ public class AutoTest {
     private void shot(double wait, final String n) { add(wait, "print " + n, new Act() { public void run() { ScreenShotHelper.saveScreenshot(mc.mcDataDir, n + ".png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer()); } }); }
     private void state(double wait, final String s) { add(wait, "", new Act() { public void run() { check("estado " + s + " (atual: " + v().state() + ")", v().state().equals(s)); } }); }
 
-    /** BK_PARTE: 1 = funcoes gerais, 2 = efeitos e sons, 4 = imagens das facas novas, 3 = FPS (sozinho no computador); sem valor = tudo. */
+    /** BK_PARTE: 1 = funcoes gerais, 2 = efeitos e sons, 4 = imagens das facas novas, 5 = luvas, contador e skins, 6 = imagens das luvas e do contador, 3 = FPS (sozinho no computador); sem valor = tudo. */
     private static final String PART = System.getenv("BK_PARTE");
     private static boolean part(String p) { return PART == null || PART.equals(p); }
 
@@ -76,7 +76,7 @@ public class AutoTest {
     private void listed(String when) { log("jogador na lista do chunk (" + when + "): " + listed() + ", addedToChunk " + mc.thePlayer.addedToChunk + ", chunk " + mc.thePlayer.chunkCoordX + "," + mc.thePlayer.chunkCoordZ); }
 
     private void script() {
-        prepare(); if (part("1")) general(); if (part("4")) images(); if (part("2")) claws(); if (part("3")) speed();
+        prepare(); if (part("1")) general(); if (part("5")) extras(); if (part("6")) gallery(); if (part("4")) images(); if (part("2")) claws(); if (part("3")) speed();
         add(.2, "", new Act() { public void run() { check("estado do OpenGL intacto (" + diffs + " quadros com diferenca)", diffs == 0); check("sem erro do OpenGL", GL11.glGetError() == 0); check("mod sem erro de desenho", !v().isBroken()); log("FIM ok=" + ok + " falhas=" + fail); mc.shutdown(); } });
     }
 
@@ -135,7 +135,7 @@ public class AutoTest {
         final List<String> order = new ArrayList<String>();
         for (int k = 0; k < 4; k++) {
             add(.05, "", new Act() { public void run() { order.add(v().shown().split("/")[0]); } });
-            for (int s = 0; s < (k == 3 ? 1 : 5); s++) {
+            for (int s = 0; s < (k == 3 ? 1 : 13); s++) {
                 final String n = "12_" + k + "_" + s;
                 add(.1, "", new Act() { public void run() throws Exception { key(33); } });
                 shot(k == 0 ? 2.4 : 1.4, n);
@@ -191,6 +191,68 @@ public class AutoTest {
         press(1.2, 33); add(4.25, "ponto alto, depois " + why, new Act() { public void run() { check("halo e particulas no ponto alto (" + fx() + ")", v().effect(5) > .8f && v().effect(4) > .7f); } });
     }
 
+    private String bar() throws Exception { return String.valueOf(net.minecraftforge.fml.relauncher.ReflectionHelper.findField(net.minecraft.client.gui.GuiIngame.class, "recordPlaying", "field_73838_g").get(mc.ingameGUI)).replaceAll("\u00a7.", ""); }
+    private int total(String k) { return v().kills().total(k); }
+    private void say(String s, int type) { MinecraftForge.EVENT_BUS.post(new net.minecraftforge.client.event.ClientChatReceivedEvent((byte) type, new net.minecraft.util.ChatComponentText(s))); }
+    private net.minecraft.client.entity.EntityOtherPlayerMP dummy;
+    private String me() { return mc.thePlayer.getName(); }
+    private String file(String n) throws Exception { return new String(java.nio.file.Files.readAllBytes(new File(mc.mcDataDir, "config/" + n).toPath()), "ISO-8859-1"); }
+    private void counted(double wait, final String msg, final int type, final int more) { add(wait, "", new Act() { public void run() { int a = total("butterfly"); say(msg.replace("@", me()), type); check((more == 1 ? "conta: " : "nao conta: ") + msg, total("butterfly") == a + more); } }); }
+
+    /** Luvas, contador e ordem das skins: teclas, gravacao e mensagens do chat. */
+    private void extras() {
+        add(.1, "", new Act() { public void run() throws Exception { slot(0); set("knife", "butterfly"); set("glove", "none"); set("gloveColor", "red"); set("counter", "true"); set("counterDebug", "false"); v().kills().reset(Arrays.asList("butterfly", "bayonet", "karambit", "eclipse")); } });
+        add(2, "tecla U", new Act() { public void run() { check("sem luvas no comeco", v().gloveShown().equals("none")); } });
+        final String[] g = {"sport", "moto", "wraps"}, c = {"white", "black", "blue", "red"};
+        for (int i = 0; i < 3; i++) { final int n = i; press(.1, 22); add(1.5, "", new Act() { public void run() throws Exception { check("U: " + v().gloveShown() + " '" + bar() + "'", v().gloveShown().equals(g[n] + "/red")); } }); shot(.1, "40_luva_" + g[i]); }
+        for (int i = 0; i < 4; i++) { final int n = i; press(.1, 51); add(.3, "", new Act() { public void run() throws Exception { check("virgula: " + v().gloveShown(), v().gloveShown().equals("wraps/" + c[n]) && file("butterflyknife.properties").contains("gloveColor=" + c[n])); } }); shot(.1, "41_cor_" + c[i]); }
+        press(.1, 22); add(.3, "", new Act() { public void run() throws Exception { check("U volta para sem luvas '" + bar() + "'", v().gloveShown().equals("none") && file("butterflyknife.properties").contains("glove=none")); } });
+        // skins: ida, volta e texto
+        add(.2, "G e Shift+G", new Act() { public void run() throws Exception { set("skin.butterfly", "steel"); v().nextSkin(false); check("G avanca: '" + bar() + "'", bar().matches(".+ \\d+/13")); } });
+        add(1.5, "", new Act() { public void run() throws Exception { check("mostrada " + v().shown(), !v().shown().equals("butterfly/steel")); v().nextSkin(true); } });
+        add(1.5, "", new Act() { public void run() throws Exception { check("Shift+G volta: " + v().shown() + " '" + bar() + "'", v().shown().equals("butterfly/steel")); } });
+        // contador
+        final String v1 = "Vitima1 morreu para @.";
+        counted(.1, v1, 0, 0);
+        add(.1, "golpe em outro jogador", new Act() { public void run() {
+            dummy = new net.minecraft.client.entity.EntityOtherPlayerMP(mc.theWorld, new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Vitima1")); dummy.setPosition(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ + 2); mc.theWorld.addEntityToWorld(-77, dummy); mc.playerController.attackEntity(mc.thePlayer, dummy); } });
+        counted(.3, v1, 0, 1); add(.02, "", new Act() { public void run() { check("numero e pulso na hora (" + v().killsShown() + ", " + v().killPulse() + ")", v().killsShown() == total("butterfly") && v().killPulse() > .5f); } });
+        shot(.05, "42_pulso");
+        counted(.1, v1 + " KILL FINAL!", 0, 1); counted(.1, "Vitima1 morreu no void para @.", 1, 1); counted(.1, "\u00a7cVitima1 \u00a77morreu no void para \u00a7a@\u00a77. \u00a7lKILL FINAL!", 0, 1);
+        counted(.1, "Vitima1 morreu para OutroJogador.", 0, 0); counted(.1, "[VIP] Bob: Vitima1 morreu para @.", 0, 0); counted(.1, v1, 2, 0); counted(.1, "@ morreu para Vitima1.", 0, 0);
+        final int[] was = {0}; add(.1, "", new Act() { public void run() { was[0] = total("butterfly"); mc.thePlayer.sendChatMessage("Vitima1 morreu para " + me() + "."); } });      // passa pelo chat de verdade
+        add(1, "", new Act() { public void run() { check("mensagem forjada no chat nao conta", total("butterfly") == was[0] && was[0] == 4); } });
+        add(.1, "golpe com picareta", new Act() { public void run() { slot(2); } }); add(.3, "", new Act() { public void run() { dummy.setPosition(0, 90, 0); net.minecraft.client.entity.EntityOtherPlayerMP d = new net.minecraft.client.entity.EntityOtherPlayerMP(mc.theWorld, new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "picareta1")); mc.playerController.attackEntity(mc.thePlayer, d); int a = total("butterfly"); say("picareta1 morreu para " + me() + ".", 0); check("golpe sem espada nao conta", total("butterfly") == a); slot(0); } });
+        press(.3, 47); add(1.6, "outra faca", new Act() { public void run() { int a = total("bayonet"); mc.playerController.attackEntity(mc.thePlayer, dummy); say("Vitima1 morreu para " + me() + ".", 0); check("total separado por faca", total("bayonet") == a + 1 && total("butterfly") == 4); v().nextSkin(false); } });
+        add(1.5, "", new Act() { public void run() throws Exception { check("trocar de skin mantem o total", total("bayonet") == 1 && v().killsShown() == 1); v().kills().flush(); check("total gravado", file("butterflyknife-kills.properties").contains("butterfly=4") && file("butterflyknife-kills.properties").contains("bayonet=1")); } });
+        press(.1, 52); add(.4, "", new Act() { public void run() { check("ponto abre as opcoes", mc.currentScreen != null && mc.currentScreen.getClass().getSimpleName().equals("CounterScreen")); } }); shot(.2, "43_opcoes");
+        add(.1, "", new Act() { public void run() throws Exception { button(1); check("zerar pede confirmacao", mc.currentScreen instanceof net.minecraft.client.gui.GuiYesNo && total("bayonet") == 1); } }); shot(.3, "44_confirmar");
+        add(.1, "", new Act() { public void run() throws Exception { button(1); check("nao: mantem", total("bayonet") == 1); button(1); button(0); check("sim: zera so esta faca", total("bayonet") == 0 && total("butterfly") == 4); button(0); } });
+        add(.3, "", new Act() { public void run() throws Exception { button(4); int a = total("bayonet"); mc.playerController.attackEntity(mc.thePlayer, dummy); say("Vitima1 morreu para " + me() + ".", 0); check("desligado nao conta nem aparece", total("bayonet") == a); } });
+        add(.3, "", new Act() { public void run() throws Exception { check("desligado nao aparece", v().killsShown() < 0); set("counter", "true"); mc.theWorld.removeEntityFromWorld(-77); set("skin.butterfly", "steel"); set("skin.bayonet", "steel"); set("knife", "butterfly"); } });
+    }
+
+    /** Aperta um botao da tela aberta. */
+    private void button(int id) throws Exception {
+        net.minecraft.client.gui.GuiScreen s = mc.currentScreen; List<?> l = (List<?>) net.minecraftforge.fml.relauncher.ReflectionHelper.findField(net.minecraft.client.gui.GuiScreen.class, "buttonList", "field_146292_n").get(s);
+        for (Object o : l) if (((net.minecraft.client.gui.GuiButton) o).id == id) { java.lang.reflect.Method m = net.minecraftforge.fml.relauncher.ReflectionHelper.findMethod((Class<net.minecraft.client.gui.GuiScreen>) (Class<?>) s.getClass(), s, new String[] {"actionPerformed", "func_146284_a"}, net.minecraft.client.gui.GuiButton.class); m.invoke(s, o); return; }
+        throw new IllegalStateException("botao " + id);
+    }
+
+    /** Luvas e contador no jogo de verdade, de dia e de noite. */
+    private void gallery() {
+        final String[] knives = {"butterfly", "bayonet", "karambit", "eclipse"}, g = {"sport", "moto", "wraps"}, c = {"red", "white", "black", "blue"}; final double[] at = {2.4, 2.8, 2.8, 2.5};
+        for (final String light : new String[] {"dia", "noite"}) {
+            add(.1, light, new Act() { public void run() { cmd("/time set " + (light.equals("dia") ? 5000 : 18000)); } });
+            for (int k = 0; k < 4; k++) for (int i = 0; i < 3; i++) {
+                final String kn = knives[k], gl = g[i], co = c[(k + i) % 4]; final int n = new int[] {0, 47, 123456}[i];
+                add(.1, "", new Act() { public void run() throws Exception { slot(0); set("knife", kn); set("glove", gl); set("gloveColor", co); v().kills().set(kn, n); } });
+                shot(2.2, "50_" + light + "_" + kn + "_" + gl); press(.1, 33); shot(at[k], "51_" + light + "_" + kn + "_" + gl); add(.1, "", new Act() { public void run() { click(); } });
+            }
+        }
+        add(.1, "", new Act() { public void run() throws Exception { cmd("/time set 5000"); set("knife", "butterfly"); set("glove", "none"); set("gloveColor", "red"); v().kills().reset(Arrays.asList(knives)); } });
+    }
+
     private void images() {
         for (final String k : new String[] {"karambit", "eclipse"}) {
             use(k); add(.1, "dia", new Act() { public void run() { cmd("/time set 5000"); } });
@@ -234,10 +296,10 @@ public class AutoTest {
 
     /** Mesma cena, ida e volta (ABCD DCBA), para a variacao do computador nao favorecer nenhuma faca. */
     private void speed() {
-        final String[] what = {"picareta", "butterfly", "bayonet", "karambit", "eclipse", "eclipse+inspecao", "butterfly+inspecao"}; final java.util.Map<String, double[]> sum = new java.util.LinkedHashMap<String, double[]>();
+        final String[] what = System.getenv("BK_LUVA") == null ? new String[] {"picareta", "butterfly", "bayonet", "karambit", "eclipse", "eclipse+inspecao", "butterfly+inspecao"} : new String[] {"picareta", "butterfly", "butterfly+sport", "butterfly+moto", "butterfly+wraps", "karambit+moto", "eclipse+moto", "butterfly+inspecao+moto"}; final java.util.Map<String, double[]> sum = new java.util.LinkedHashMap<String, double[]>();
         for (int i = 0; i < what.length * 2; i++) {
-            final String w = what[i < what.length ? i : what.length * 2 - 1 - i]; final boolean insp = w.endsWith("inspecao"), pick = w.equals("picareta");
-            add(.1, "", new Act() { public void run() throws Exception { slot(pick ? 2 : 0); if (!pick) set("knife", w.split("\\+")[0]); } });
+            final String w = what[i < what.length ? i : what.length * 2 - 1 - i]; final boolean insp = w.contains("inspecao"), pick = w.equals("picareta");
+            add(.1, "", new Act() { public void run() throws Exception { slot(pick ? 2 : 0); if (!pick) set("knife", w.split("\\+")[0]); set("glove", w.matches(".*(sport|moto|wraps)") ? w.substring(w.lastIndexOf('+') + 1) : "none"); } });
             add(1.8, "", new Act() { public void run() throws Exception { if (insp) key(33); fpsStart = now(); fpsFrames = 0; cost = 0; frames = 0; } });
             add(4, "", new Act() { public void run() { double[] s = sum.get(w); if (s == null) sum.put(w, s = new double[4]); double d = now() - fpsStart; s[0] += fpsFrames; s[1] += d; s[2] += cost; s[3] += frames; log(String.format("  %s: %.0f FPS", w, fpsFrames / d)); } });
         }

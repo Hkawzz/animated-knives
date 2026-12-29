@@ -23,6 +23,8 @@ public final class KnifeDef {
     public final Map<String, JsonObject> skins = new LinkedHashMap<String, JsonObject>();
     public Map<String, float[]> mesh;
     public String normalMap; public Effects fx; public String warning;
+    /** Onde o contador de abates fica preso (counter.json): junta e matriz local. Sem o arquivo, a faca nao tem contador. */
+    public int counterJoint = -1; public float[] counterAt;
 
     public static JsonObject json(InputStream in) throws IOException {
         Reader r = new InputStreamReader(in, "UTF-8");
@@ -56,6 +58,12 @@ public final class KnifeDef {
             for (Map.Entry<String, JsonElement> e : json(s.open("gloves/fit/" + id + ".json")).getAsJsonObject("clips").entrySet()) k.fit.put(e.getKey(), new Clip(e.getKey(), e.getValue().getAsJsonObject(), k.rig));
         } catch (IOException e) { /* faca sem ajuste: usa as animacoes originais tambem com luva */ }
         catch (RuntimeException e) { k.fit.clear(); k.warning = "gloves/fit ignorado: " + e; }
+        try {
+            JsonObject c = json(s.open(dir + "counter.json")); Integer j = k.rig.byName.get(c.get("joint").getAsString()); if (j == null) throw new IllegalArgumentException("junta desconhecida");
+            float[] p = Rig.floats(c.get("pos")), r = Rig.floats(c.get("rot")); float z = c.has("scale") ? c.get("scale").getAsFloat() : 1;
+            k.counterAt = M.rigid(M.qBasis(new float[] {r[0], r[1], r[2]}, new float[] {r[3], r[4], r[5]}), 0, p[0], p[1], p[2]); for (int i = 0; i < 12; i++) k.counterAt[i] *= z; k.counterJoint = j;
+        } catch (IOException e) { /* faca sem contador */ }
+        catch (RuntimeException e) { k.warning = "counter.json ignorado: " + e; }
         for (String sk : ids(s, dir + "skins.json", "skins")) k.skins.put(sk, json(s.open(dir + "skins/" + sk + "/skin.json")));
         if (k.skins.isEmpty()) throw new IOException(id + ": nenhuma skin");
         return k;

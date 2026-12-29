@@ -14,7 +14,7 @@ import org.lwjgl.opengl.*;
 /**
  * Folhas de contato sem abrir o jogo. Uso: Viewer ASSETS SKIN.png SAIDA PEDIDO...
  * PEDIDO = faca:skin:clipe:t1,t2,...[:dia|noite[:LxA]]  (tempo "a/b/n" = n instantes de a ate b)
- * Variaveis: VER_LUVA=modelo:cor, VER_NOME=nome do arquivo, VER_FOV=graus, VER_RECORTE=x,y,l,a (fracoes da imagem)
+ * Variaveis: VER_LUVA=modelo:cor, VER_NOME=nome do arquivo, VER_ABATES=n, VER_PULSO=0..1, VER_FOV=graus, VER_RECORTE=x,y,l,a (fracoes da imagem)
  */
 public final class Viewer {
     public static void main(String[] a) throws Exception {
@@ -35,6 +35,7 @@ public final class Viewer {
             boolean dark = p.length > 4 && p[4].equals("noite"); int w = 480, h = 270;
             if (p.length > 5) { w = Integer.parseInt(p[5].split("x")[0]); h = Integer.parseInt(p[5].split("x")[1]); }
             while (!g.prepare(k, p[1])) Thread.sleep(5);
+            if (System.getenv("VER_ABATES") != null) while (!g.prepareCounter()) Thread.sleep(5);
             while (glove != null && !g.prepare(glove)) Thread.sleep(5);
             if (System.getenv("VER_FOV") != null) g.fov = Float.parseFloat(System.getenv("VER_FOV"));
             String[] rc = System.getenv("VER_RECORTE") == null ? new String[] {"0", "0", "1", "1"} : System.getenv("VER_RECORTE").split(","); int cx = (int) (w * Float.parseFloat(rc[0])), cy = (int) (h * Float.parseFloat(rc[1])), W = w, H = h; w = (int) (w * Float.parseFloat(rc[2])); h = (int) (h * Float.parseFloat(rc[3]));
@@ -47,6 +48,7 @@ public final class Viewer {
                     f.trail = new Effects.Trail(); f.time = 1000 + ts[n]; for (double u = 1000; u < f.time; u += 1 / 90.) f.trail.advance(an, u, true); f.pose = f.trail.advance(an, f.time, true);
                     f.effects = System.getenv("VER_SEM_EFEITOS") == null;
                 }
+                if (System.getenv("VER_ABATES") != null) { f.kills = Integer.parseInt(System.getenv("VER_ABATES")); f.pulse = System.getenv("VER_PULSO") == null ? 0 : Float.parseFloat(System.getenv("VER_PULSO")); }
                 f.glove = glove; if (glove != null) f.tint = lib.tints.get(lv[1]); f.skinTex = skin; f.lightmapTex = dark ? night : day; f.slim = slim;
                 double y = Math.toRadians(-30); float s = (float) Math.sin(y), q = (float) Math.cos(y); f.viewToWorld = new float[] {q, 0, -s, 0, 1, 0, s, 0, q};
                 GL11.glViewport(0, 0, W, H); if (dark) GL11.glClearColor(.05f, .06f, .10f, 1); else GL11.glClearColor(.50f, .66f, .86f, 1);

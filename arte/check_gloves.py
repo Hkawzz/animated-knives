@@ -33,7 +33,7 @@ def check(gid, kid, step=.04):
     pts = {k: v[rs.permutation(len(v))[:700]] for k, v in rig.obj("knives/%s/model.obj" % kid).items()}; tot = 0
     c = os.path.join(rig.ASSETS, "knives", kid, "counter.json")
     if os.path.exists(c):
-        j = rig.load("knives/%s/counter.json" % kid); m = np.concatenate(list(rig.obj("counter/model.obj").values())); m = m[rs.permutation(len(m))[:700]] * j.get("scale", 1); pts["contador"] = (rig.mat(rig.euler(*j["rot"])) @ m.T).T + j["pos"]
+        j = rig.load("knives/%s/counter.json" % kid); m = np.concatenate(list(rig.obj("counter/model.obj").values())); m = m[rs.permutation(len(m))[:700]] * j.get("scale", 1); pts["contador"] = (rig.mat(rig.torot(j["rot"])) @ m.T).T + j["pos"]
     fit = rig.load("gloves/fit/%s.json" % kid)["clips"]; T4 = T.tolist()
     for name, cl in a["clips"].items():
         clip = rig.Clip(a["base"], cl); clip.tr.update(rig.Clip({}, fit[name]).tr); worst = {}

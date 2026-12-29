@@ -7,7 +7,8 @@ uniform mat3 uViewToWorld;
 uniform vec2 uLight;
 uniform vec3 uTint, uCapA, uCapB;
 uniform float uExposure, uGrip;
-uniform int uMode;                 // 0 faca, 1 pele, 2 pele + camada externa, 3 manga (com recorte)
+uniform int uMode;                 // 0 faca, 1 pele, 2 pele + camada externa, 3 manga (com recorte), 4 visor do contador
+uniform float uDigits[6], uPulse;  // segmentos acesos de cada digito (+128 = zero a esquerda, apagado) e pulso do abate
 
 #ifdef GLOW                        // so para facas com effects.json
 uniform sampler2D uGlow;           // R linha de energia, G posicao do anel (0) a ponta (1), B luz que cai no metal
@@ -41,9 +42,31 @@ float capsule(vec3 p) {
     return length(p - uCapA - ab * t);
 }
 
+float bar(vec2 p, vec2 a, vec2 b) { vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0)) - 0.021; }
+
+// Visor: seis digitos de sete segmentos, com os apagados levemente visiveis e um halo em volta dos acesos
+vec3 digits(vec2 uv) {
+    vec2 p = vec2(uv.x * 2.04 - 1.02, 0.265 - uv.y * 0.53); p.x -= p.y * 0.10;
+    float i = clamp(floor(p.x / 0.315 + 3.0), 0.0, 5.0), m = 0.0; p.x -= (i - 2.5) * 0.315;
+    for (int k = 0; k < 6; k++) if (float(k) == i) m = uDigits[k];
+    float weak = step(128.0, m); m -= 128.0 * weak;
+    const float W = 0.083, H = 0.168, g = 0.030; float on = 9.0, off = 9.0;
+    for (int k = 0; k < 7; k++) {
+        float s = k == 1 || k == 2 ? W : -W, d;
+        if (k == 0 || k == 3 || k == 6) { float y = k == 0 ? H : k == 3 ? -H : 0.0; d = bar(p, vec2(-W + g, y), vec2(W - g, y)); }
+        else d = k == 1 || k == 5 ? bar(p, vec2(s, g), vec2(s, H - g)) : bar(p, vec2(s, -g), vec2(s, -H + g));
+        if (mod(floor(m / exp2(float(k))), 2.0) > 0.5) on = min(on, d); else off = min(off, d);
+    }
+    float aa = max(fwidth(p.y) + abs(dFdx(uv.x)) + abs(dFdy(uv.x)), 0.004) * 0.8;
+    float power = mix(1.0, 0.05, weak) * (1.0 + 1.6 * uPulse);
+    vec3 hue = mix(vec3(0.16, 1.0, 0.78), vec3(0.85, 1.0, 0.97), uPulse * 0.8);
+    float scan = 0.92 + 0.08 * sin(p.y * 420.0) * smoothstep(0.02, 0.006, aa);
+    return hue * (power * scan * (smoothstep(aa, -aa, on) * 1.7 + 0.16 * exp(-max(on, 0.0) * 26.0)) + 0.022 * smoothstep(aa, -aa, off) + 0.010 + 0.16 * uPulse);
+}
+
 void main() {
     vec3 N = normalize(vNormal), V = normalize(-vPos), base;
-    float sheen = 0.0, ao = 1.0, rough = 0.78, metal = 0.0, d = capsule(vPos);
+    float sheen = 0.0, emit = 0.0, ao = 1.0, rough = 0.78, metal = 0.0, d = capsule(vPos);
     if (uMode == 0) {
 #ifdef GLOVE
         vec4 c = texture2D(uColor, vUv), m = texture2D(uMaterial, vUv);
@@ -53,7 +76,7 @@ void main() {
         base = mix(base, mix(base, vec3(0.50, 0.47, 0.43), 0.62), c.a);
         base = clamp(base * lum + (lum - 1.0) * 0.045 * (1.0 - tone), 0.0, 1.0); sheen = m.a;
 #else
-        base = texture2D(uColor, vUv).rgb;
+        vec4 c = texture2D(uColor, vUv); base = c.rgb; emit = 1.0 - c.a;      // alfa abaixo de 1 = parte que brilha sozinha
         vec3 m = texture2D(uMaterial, vUv).rgb;
 #endif
         ao = m.r; rough = m.g; metal = m.b;
@@ -65,6 +88,8 @@ void main() {
         vec3 n = texture2D(uNormal, vUv).xyz * 2.0 - 1.0;
         if (k > 1e-20) N = normalize((T * n.x + B * n.y) * inversesqrt(k) + N * n.z);
         ao *= mix(1.0, smoothstep(0.6, 4.6, d), 0.62 * uGrip);
+    } else if (uMode == 4) {
+        base = vec3(0.10, 0.11, 0.12); rough = 0.16;
     } else {
         vec4 c = texture2D(uColor, vUv);
         if (uMode == 3 && c.a < 0.5) discard;
@@ -104,12 +129,14 @@ void main() {
 #endif
     vec3 light = pow(texture2D(uLightmap, uLight).rgb, vec3(2.0));
     vec3 c = (diff + spec) * light * uExposure;
-    if (uMode != 0) {                  // pele e manga: cor fiel a skin, so com sombreado (sem estourar)
+    if (uMode > 0 && uMode < 4) {                  // pele e manga: cor fiel a skin, so com sombreado (sem estourar)
         float s = (dot(strip(dirUv(Nw), 5.0), vec3(0.3, 0.6, 0.1)) * ao + nl * 0.55 * shade) * uExposure;
         c = base * light * 1.02 * (1.0 - exp(-1.5 * s)) + spec * light * 0.25;
         gl_FragColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
         return;
     }
+    c += base * emit * (4.0 + 6.0 * uPulse);
+    if (uMode == 4) c += digits(vUv);
 #ifdef GLOW
     vec3 g = texture2D(uGlow, vUv).rgb;
     float lit = uFx.x * mix(1.0, smoothstep(0.06, -0.06, g.g - uFx.y), uFx.z) * (1.0 + uFx.w * sin(uPhase - 2.6 * g.g));

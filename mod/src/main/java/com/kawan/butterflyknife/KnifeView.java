@@ -4,6 +4,7 @@ import com.kawan.butterflyknife.core.Animator;
 import com.kawan.butterflyknife.core.Effects;
 import com.kawan.butterflyknife.core.Gfx;
 import com.kawan.butterflyknife.core.GloveDef;
+import com.kawan.butterflyknife.core.KillCounter;
 import com.kawan.butterflyknife.core.KnifeDef;
 import com.kawan.butterflyknife.core.Library;
 import com.kawan.butterflyknife.core.M;
@@ -11,6 +12,7 @@ import com.kawan.butterflyknife.core.Source;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
@@ -34,12 +36,13 @@ public final class KnifeView {
     private int heard; private net.minecraft.client.audio.ISound playing;
     private volatile Loaded incoming; private Loaded cur; private volatile int loadId; private boolean broken;
     private String knifeId, shownKnife, shownSkin;
+    private final KillCounter kills; private double killAt = -9;
     private Item lastItem; private int lastSlot = -1, lastSwing; private boolean lastSwinging; private Object lastWorld;
     private double lastTime; private float lagYaw, lagPitch, prevYaw, prevPitch, fall, lu = 1, lv = 1; private boolean freshLight = true;
 
     private static final class Loaded { Library lib; Gfx gfx; }
 
-    KnifeView(Settings cfg) { this.cfg = cfg; knifeId = cfg.get("knife", "butterfly"); }
+    KnifeView(Settings cfg, KillCounter kills) { this.cfg = cfg; this.kills = kills; knifeId = cfg.get("knife", "butterfly"); }
 
     // ------------------------------------------------------------ dados
 
@@ -102,19 +105,22 @@ public final class KnifeView {
 
     public void nextKnife() {
         KnifeDef k = knife(); if (k == null || mc.currentScreen != null) return;
-        knifeId = next(new ArrayList<String>(cur.lib.knives.keySet()), k.id); cfg.set("knife", knifeId); announce();
+        knifeId = next(new ArrayList<String>(cur.lib.knives.keySet()), k.id); cfg.set("knife", knifeId); announce(true);
     }
 
-    public void nextSkin() {
+    public void nextSkin(boolean back) {
         KnifeDef k = knife(); if (k == null || mc.currentScreen != null) return;
-        if (k.skins.size() > 1) cfg.set("skin." + k.id, next(new ArrayList<String>(k.skins.keySet()), skin(k))); announce();
+        if (k.skins.size() > 1) cfg.set("skin." + k.id, step(new ArrayList<String>(k.skins.keySet()), skin(k), back ? -1 : 1)); announce(false);
     }
 
-    private static String next(List<String> l, String c) { return l.get((l.indexOf(c) + 1) % l.size()); }
+    private static String next(List<String> l, String c) { return step(l, c, 1); }
+    private static String step(List<String> l, String c, int d) { return l.get((l.indexOf(c) + d + l.size()) % l.size()); }
 
-    private void announce() {
+    /** Nome e posicao da skin ("Lava 12/13"); ao trocar de faca, tambem o nome dela. Faca de skin unica mostra so o nome. */
+    private void announce(boolean both) {
         KnifeDef k = knife(); String s = skin(k), lang = mc.gameSettings.language;
-        String name = KnifeDef.text(k.names, lang, k.id); if (k.skins.size() > 1) name += " \u00a77|\u00a7r " + KnifeDef.text(k.skins.get(s).getAsJsonObject("name"), lang, s);
+        String name = KnifeDef.text(k.names, lang, k.id); int n = k.skins.size();
+        if (n > 1) { String t = KnifeDef.text(k.skins.get(s).getAsJsonObject("name"), lang, s) + " \u00a77" + (new ArrayList<String>(k.skins.keySet()).indexOf(s) + 1) + "/" + n; name = both ? name + " \u00a77|\u00a7r " + t : t; }
         mc.ingameGUI.setRecordPlaying(name, false);
     }
 
@@ -148,6 +154,38 @@ public final class KnifeView {
         try { if (cur.gfx.prepare(g)) shownGlove = g.id; }
         catch (RuntimeException e) { ButterflyKnifeMod.LOG.error("Luva {} ignorada", g.id, e); cur.lib.gloves.remove(g.id); return null; }
         g = shownGlove == null ? null : cur.lib.gloves.get(shownGlove); return g != null && cur.gfx.ready(g) ? g : null;
+    }
+
+    // ------------------------------------------------------------ contador de abates
+
+    boolean counterOn() { return cfg.on("counter"); }
+    void counterOn(boolean b) { cfg.set("counter", "" + b); }
+    boolean counterDebug() { return "true".equalsIgnoreCase(cfg.get("counterDebug", "false").trim()); }
+    void counterDebug(boolean b) { cfg.set("counterDebug", "" + b); }
+    void openCounter() { if (cur != null && mc.currentScreen == null) mc.displayGuiScreen(new CounterScreen(this)); }
+    Collection<KnifeDef> knives() { return cur == null ? new ArrayList<KnifeDef>() : cur.lib.knives.values(); }
+    KnifeDef current() { return knife(); }
+    public KillCounter kills() { return kills; }
+
+    /** Golpe do jogador: so interessa espada na mao e outro jogador como alvo. */
+    void hit(net.minecraft.entity.Entity target) {
+        if (!counterOn() || mc.thePlayer == null || !(target instanceof net.minecraft.entity.player.EntityPlayer) || target == mc.thePlayer || !isSword(mc.thePlayer.getHeldItem())) return;
+        kills.hit(target.getName(), shownKnife != null ? shownKnife : knifeId, time());
+    }
+
+    /** Linha do chat. Barra de acao e mensagens que o proprio jogo marca como fala de jogador nao contam. */
+    void chat(net.minecraft.util.IChatComponent c, int type) {
+        if (type == 2 || !counterOn() || mc.thePlayer == null || c instanceof net.minecraft.util.ChatComponentTranslation && ((net.minecraft.util.ChatComponentTranslation) c).getKey().startsWith("chat.type.")) return;
+        net.minecraft.client.multiplayer.ServerData s = mc.getCurrentServerData(); String host = s == null || s.serverIP == null ? "" : s.serverIP.replaceFirst(":\\d+$", ""), text = c.getUnformattedText(); boolean[] known = new boolean[1];
+        String k = kills.message(text, host, mc.thePlayer.getName(), time(), known);
+        if (k != null && k.equals(shownKnife)) killAt = time();
+        if (!known[0] && counterDebug() && text.toLowerCase(java.util.Locale.ROOT).contains("morreu")) ButterflyKnifeMod.LOG.info("Kill Counter, linha nao reconhecida: \"" + KillCounter.plain(text).replace("${", "$ {") + "\"");
+    }
+
+    private void counter(Gfx.Frame f) {
+        f.kills = -1; if (!counterOn() || f.knife.counterJoint < 0) return;
+        try { if (!cur.gfx.prepareCounter()) return; } catch (RuntimeException e) { ButterflyKnifeMod.LOG.error("Contador desligado ate a proxima recarga", e); f.knife.counterJoint = -1; return; }
+        f.kills = kills.total(f.knife.id); double d = time() - killAt; f.pulse = d < 0 || d > 1.2 || !f.knife.id.equals(shownKnife) ? 0 : (float) Math.exp(-d * 5);
     }
 
     public void inspect() { if (canShow() && mc.currentScreen == null && isSword(mc.thePlayer.getHeldItem())) anim.inspect(time()); }
@@ -206,7 +244,9 @@ public final class KnifeView {
         if (track(now)) {
             if (mc.currentScreen != null) anim.stopInspect(now);
             anim.block(p.isBlocking(), now);
-            if (p.isSwingInProgress && (!lastSwinging || p.swingProgressInt < lastSwing)) anim.attack(now);
+            if (p.isSwingInProgress && (!lastSwinging || p.swingProgressInt < lastSwing)) {
+                anim.attack(now); if (mc.objectMouseOver != null && mc.objectMouseOver.entityHit != null) hit(mc.objectMouseOver.entityHit);      // reserva, se o cliente nao avisar o golpe ao Forge
+            }
         }
         lastSwinging = p.isSwingInProgress; lastSwing = p.swingProgressInt;
         fall = M.lerp(fall, M.clamp((float) -p.motionY - (p.onGround ? .0784f : 0), -.5f, .9f), .35f);
@@ -225,7 +265,7 @@ public final class KnifeView {
             if (!track(now) || mc.gameSettings.hideGUI) return;
             if (mc.currentScreen != null) anim.stopInspect(now);
             EntityPlayerSP p = mc.thePlayer; Gfx.Frame f = frame;
-            f.knife = anim.knife(); f.time = now; f.effects = cfg.on("effects"); f.trail = trail; f.glove = readyGlove(); f.tint = f.glove == null ? null : tint(); anim.gloved(f.glove != null, now); f.pose = trail.advance(anim, now, f.effects); sound();
+            f.knife = anim.knife(); f.time = now; f.effects = cfg.on("effects"); f.trail = trail; f.glove = readyGlove(); f.tint = f.glove == null ? null : tint(); counter(f); anim.gloved(f.glove != null, now); f.pose = trail.advance(anim, now, f.effects); sound();
             float yaw = p.prevRotationYaw + (p.rotationYaw - p.prevRotationYaw) * pt, pitch = p.prevRotationPitch + (p.rotationPitch - p.prevRotationPitch) * pt;
             f.root = motion(p, pt, dt, yaw, pitch); f.viewToWorld = camera(yaw, pitch);
 
@@ -257,7 +297,7 @@ public final class KnifeView {
 
     void renderHeld(net.minecraft.client.entity.AbstractClientPlayer p, float pt) {
         try {
-            KnifeDef k = cur.lib.knives.get(shownKnife); Gfx.Frame f = new Gfx.Frame(); f.knife = k; f.pose = k.held(); f.showArm = false; f.time = time(); f.effects = cfg.on("effects");
+            KnifeDef k = cur.lib.knives.get(shownKnife); Gfx.Frame f = new Gfx.Frame(); f.knife = k; f.pose = k.held(); f.showArm = false; f.time = time(); f.effects = cfg.on("effects"); counter(f);
             float[] mv = matrix(GL11.GL_MODELVIEW_MATRIX), pr = matrix(GL11.GL_PROJECTION_MATRIX);
             boolean gui = pr[15] == 1;
             if (gui) { float[] s = M.identity(); s[5] = -1; mv = M.mul(s, mv); pr = M.mul(pr, s); }          // nas telas o Y e invertido
@@ -320,6 +360,8 @@ public final class KnifeView {
     public float effect(int i) { return anim.knife() == null || anim.knife().fx == null ? 0 : anim.knife().fx.level(anim.pose(), i); }
     public String shown() { return shownKnife + "/" + shownSkin; }
     public String gloveShown() { return shownGlove == null ? "none" : shownGlove + "/" + tint().id; }
+    public int killsShown() { return frame.kills; }
+    public float killPulse() { return frame.pulse; }
     public boolean isReady() { return canShow(); }
     public boolean isBroken() { return broken; }
 }

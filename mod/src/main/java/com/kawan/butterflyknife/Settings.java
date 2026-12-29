@@ -17,6 +17,7 @@ final class Settings {
         if (f.isFile()) try {
             InputStream in = new FileInputStream(f); try { p.load(in); } finally { in.close(); }
         } catch (Exception e) { ButterflyKnifeMod.LOG.warn("Configuracao ilegivel, usando o padrao: " + e); }
+        if (!p.containsKey("counter") || !p.containsKey("counterDebug")) { p.setProperty("counter", get("counter", "true")); p.setProperty("counterDebug", get("counterDebug", "false")); }
         if (!p.containsKey("effects") || !p.containsKey("sounds")) { p.setProperty("effects", get("effects", "true")); set("sounds", get("sounds", "true")); }      // ja aparecem no arquivo
     }
 
@@ -33,7 +34,7 @@ final class Settings {
         try {
             File dir = file.getParentFile(); if (dir != null) dir.mkdirs();
             OutputStream o = new FileOutputStream(file);
-            try { p.store(o, "Butterfly Knife - msaa: 0, 2, 4 ou 8 (antisserrilhado); arm: true/false; effects: brilho e particulas, true/false; sounds: true/false"); } finally { o.close(); }
+            try { p.store(o, "Butterfly Knife - msaa: 0, 2, 4 ou 8 (antisserrilhado); arm: true/false; effects: brilho e particulas, true/false; sounds: true/false; counter: Kill Counter, true/false; counterDebug: registra no log linhas com 'morreu' nao reconhecidas"); } finally { o.close(); }
         } catch (IOException e) { ButterflyKnifeMod.LOG.warn("Nao foi possivel salvar a escolha: " + e); }
     }
 }

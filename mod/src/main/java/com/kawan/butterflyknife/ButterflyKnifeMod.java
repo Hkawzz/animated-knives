@@ -1,5 +1,6 @@
 package com.kawan.butterflyknife;
 
+import com.kawan.butterflyknife.core.KillCounter;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.resources.model.IBakedModel;
@@ -40,17 +41,22 @@ public class ButterflyKnifeMod {
     // U e virgula nao sao usadas pelo jogo, pelo Lunar, pelo OptiFine nem pelo ReplayMod.
     private final KeyBinding glove = new KeyBinding("key.butterflyknife.glove", Keyboard.KEY_U, CATEGORY);
     private final KeyBinding gloveColor = new KeyBinding("key.butterflyknife.gloveColor", Keyboard.KEY_COMMA, CATEGORY);
+    private final KeyBinding counter = new KeyBinding("key.butterflyknife.counter", Keyboard.KEY_PERIOD, CATEGORY);
     private final KeyBinding reload = new KeyBinding("key.butterflyknife.reload", Keyboard.KEY_NONE, CATEGORY);
 
     @EventHandler
     public void preInit(FMLPreInitializationEvent e) {
-        view = new KnifeView(new Settings(new java.io.File(e.getModConfigurationDirectory(), "butterflyknife.properties")));
+        java.io.File dir = e.getModConfigurationDirectory();
+        final KillCounter kills = new KillCounter(new java.io.File(dir, "butterflyknife-kills.properties"), new java.io.File(dir, "butterflyknife-kills.json"));
+        for (String w : kills.warnings) LOG.warn("Kill Counter: " + w);
+        Runtime.getRuntime().addShutdownHook(new Thread("ButterflyKnife-Fechar") { public void run() { kills.flush(); } });
+        view = new KnifeView(new Settings(new java.io.File(dir, "butterflyknife.properties")), kills);
         MinecraftForge.EVENT_BUS.register(this); MinecraftForge.EVENT_BUS.register(new HeldKnife(view));
     }
 
     @EventHandler
     public void init(FMLInitializationEvent e) {
-        for (KeyBinding k : new KeyBinding[] {inspect, knife, skin, glove, gloveColor, reload}) ClientRegistry.registerKeyBinding(k);
+        for (KeyBinding k : new KeyBinding[] {inspect, knife, skin, glove, gloveColor, counter, reload}) ClientRegistry.registerKeyBinding(k);
     }
 
     /** Em primeira pessoa o modelo da espada fica vazio; em todo o resto (icone, chao, terceira pessoa) e o original. */
@@ -83,11 +89,19 @@ public class ButterflyKnifeMod {
         if (code == 0) return;
         if (code == inspect.getKeyCode()) view.inspect();
         else if (code == knife.getKeyCode()) view.nextKnife();
-        else if (code == skin.getKeyCode()) view.nextSkin();
+        else if (code == skin.getKeyCode()) view.nextSkin(Keyboard.isKeyDown(Keyboard.KEY_LSHIFT) || Keyboard.isKeyDown(Keyboard.KEY_RSHIFT));
         else if (code == glove.getKeyCode()) view.nextGlove();
         else if (code == gloveColor.getKeyCode()) view.nextGloveColor();
+        else if (code == counter.getKeyCode()) view.openCounter();
         else if (code == reload.getKeyCode()) view.reload();
     }
+
+    // So leitura: HIGHEST e receiveCanceled para ver a linha original, mesmo que outro mod de chat a esconda ou mude.
+    @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)
+    public void onChat(net.minecraftforge.client.event.ClientChatReceivedEvent e) { if (e.message != null) view.chat(e.message, e.type); }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onAttack(net.minecraftforge.event.entity.player.AttackEntityEvent e) { if (e.entityPlayer == net.minecraft.client.Minecraft.getMinecraft().thePlayer) view.hit(e.target); }
 
     @SubscribeEvent
     public void onTick(TickEvent.ClientTickEvent e) { if (e.phase == TickEvent.Phase.END) view.tick(); }
