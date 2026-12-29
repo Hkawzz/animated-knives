@@ -61,7 +61,67 @@ def sport():
     return [("body", body, .135, .42), ("guard", guard, .085, .34), ("strap", strap, .10, .30), ("tab", tab, .085, .30)]
 
 
-PARTS = {"sport": sport}
+# ---------------------------------------------------------------- motociclista
+FLARE_M = [(-1, 1.9, 2.5, 1.45), (.4, 1.98, 2.62, 1.45), (1.8, 2.24, 2.85, 1.45), (3.2, 3.0, 3.25, 1.4), (4.5, 3.90, 3.90, 1.3), (5.6, 4.12, 4.12, 1.2), (7.3, 4.36, 4.36, 1.2), (12, 4.4, 4.4, 1.2)]
+
+
+def slots(P):
+    """Tres entradas de ar na placa das costas da mao."""
+    y, z = P[:, 1], P[:, 2]; return np.min([rect(y - q - .10 * z, z - .05 + .10 * abs(q), .16, .52, .15) for q in (-1.15, 0, 1.15)], 0)
+
+
+def moto():
+    def body(P):
+        h = hand(P) - pads(P, .06) - .012; s, c, q = shell(P, 7.2, wall=.24, lip=.13, flare=FLARE_M); return smin(h, s, .35)
+
+    def armor(P):
+        """Casco rigido: uma cupula facetada por no e uma placa com entradas de ar."""
+        h = hand(P); r = None; top = None
+        for k, (la, s, out) in enumerate(knuckles(P)):
+            w = WID[k] / .97; e = smax(rect(la, s + .22, .80 * w, .84, .24), .2 - out, .1); r = e if r is None else smin(r, e, .06)
+            t = .34 * np.clip(1 - np.maximum(np.abs(la) / (1.02 * w), np.abs(s + .18) / 1.08) ** 2.4, 0, 1); top = t if top is None else np.maximum(top, t)
+        y, z = P[:, 1], P[:, 2]; hw = 3.35 - .42 * np.clip(z + 1.2, 0, 3); plate = smax(rect(y - .05, z + .32, 3.4, 1.02, .22), np.abs(y - .05) - hw, .1); r = smin(r, smax(plate, 2.2 - P[:, 0], .1), .10)
+        step = .07 * ss(.02, -.10, rect(y - .05, z - .02, 2.1 - .25 * np.clip(z, -1, 1), .72, .2)); v = ss(.03, -.05, slots(P)); return smax(smax(h - .20 - top - step + .09 * v, -(h + .1), .06), r, .09)
+
+    def strap(P): c, q = cuff(P, FLARE_M); return smax(smax(c - .19, -(c + .08), .08), np.abs(q[:, 2] - 2.05) - .66, .10)
+
+    def buckle(P):
+        """Fivela, pino e rebites de metal."""
+        c, q = cuff(P, FLARE_M); a = np.arctan2(q[:, 1], q[:, 0]) * 2.5; z = q[:, 2] - 2.05; ring = smax(rect(a - .1, z, .82, .90, .22), -rect(a - .1, z, .54, .62, .12), .06)
+        o = smax(smax(ring, c - .40, .10), .12 - c, .06); pin = smax(smax(rect(a - .1, z, .62, .085, .08), c - .43, .06), .12 - c, .05); o = np.minimum(o, pin)
+        for x in (-1.35, -2.0, 1.75): d = np.hypot(a - x, z); o = np.minimum(o, smax(smax(d - .20, c - .31 + .9 * d * d, .04), .1 - c, .04))
+        return o
+    return [("body", body, .135, .40), ("armor", armor, .075, .30), ("strap", strap, .10, .30), ("buckle", buckle, .055, .30)]
+
+
+# ---------------------------------------------------------------- faixas
+WRAP = [("h", (0, .04, 1), 3.9, 1.1), ("h", (0, -.12, 1), 2.7, 1.1), ("h", (0, .10, 1), 1.55, 1.05), ("h", (0, -.16, 1), .35, 1.0), ("h", (0, .52, .85), .35, .98), ("h", (0, -.58, .82), 1.15, .98), ("h", (0, .05, 1), -1.95, 1.02), ("h", (0, -.10, 1), -.95, .92),
+        ("w", (0, -.13, 1), 5.35, 1.02), ("w", (0, .11, 1), 4.1, 1.05), ("w", (0, -.09, 1), 2.85, 1.05), ("w", (0, .12, 1), .35, 1.02), ("w", (0, -.07, 1), 1.55, 1.08)]
+
+
+def bands(P):
+    """Voltas da faixa: cada uma e um anel em volta da mao ou do punho, por cima das anteriores. Devolve altura, indice da de cima, posicao na largura e limite."""
+    q = loc(P, "forearm"); H = np.zeros(len(P), F); top = np.full(len(P), -1); u = np.zeros(len(P), F); hw = np.ones(len(P), F)
+    thumb_ = ss(.35, .05, thumb(P)) * ss(-1.2, -.4, -loc(P, "~ta")[:, 2]); fing = ss(-2.75, -3.05, P[:, 2])
+    for i, (sp, d, o, w) in enumerate(WRAP):
+        d = np.array(d, F); x = P if sp == "h" else q; ang = np.arctan2(x[:, 1], x[:, 0] - (1.8 if sp == "h" else 0)); v = x @ (d / np.linalg.norm(d)) - o + .07 * np.sin(ang * 2 + i * 1.7) + .03 * np.sin(ang * 5 + i)
+        lim = ss(3.0, 2.4, q[:, 2]) if sp == "h" else ss(-1.6, -.9, q[:, 2]); lim = lim * (1 - thumb_) * (1 - fing); m = ss(w + .045, w - .045, np.abs(v)) * lim
+        H = np.maximum(H * (1 - m) + (H + .055) * m, 0) if i else .055 * m; on = m > .5; top[on] = i; u[on] = v[on]; hw[on] = w
+    return H, top, u, hw
+
+
+def wraps():
+    def body(P):
+        h = hand(P) - .012; s, c, q = shell(P, 6.35, wall=.26, lip=0); return smin(h, s, .35) - .85 * bands(P)[0] + .06
+
+    def tail(P):
+        """Ponta da faixa com o fecho, presa por cima da ultima volta."""
+        c, q = cuff(P, FLARE); a = np.arctan2(q[:, 1], q[:, 0]) * 2.5; z = q[:, 2] - 1.62 + .10 * a; r = rect(a - .35, z, 1.75, .88, .12); lift = .10 * ss(1.4, 2.1, a) + .02 * np.sin(a * 3)
+        return smax(smax(c - .30 - lift, -(c - .10 - lift), .06), r, .07)
+    return [("body", body, .12, .36), ("tail", tail, .075, .30)]
+
+
+PARTS = {"sport": sport, "moto": moto, "wraps": wraps}
 
 
 # ---------------------------------------------------------------- superficie
@@ -173,4 +233,71 @@ def convex(k, c, amt, base):
     k.put(np.clip(amt * m * ss(.48, .78, w + .25 * noise(P, 16.0, 5) - .1), 0, .8), wear=1.0); k.mul("lum", 1 - base * .4 * ss(.62, .25, c["ao"])); k.v["wear"] = np.clip(k.v["wear"] + .20 * ss(.6, .9, w), 0, 1)
 
 
-SURFACE = {"sport": sport_surface}
+def moto_surface(c):
+    P, Z, n, s, lat = c["P"], c["Z"], c["n"], c["s"], c["lat"]; N = len(P); k = Skin(N); is_ = lambda x: Z == c["names"].index(x)
+    cloud = fbm(P, 1.1, 4); fine = noise(P, 34.0); nx = n[:, 0]; qf = c["qf"]; ang = np.arctan2(qf[:, 1], qf[:, 0]); wrist = c["wrist"] = c["W"][:, 1] + .6 * c["W"][:, 2]; low = ss(.44, .46, wrist)
+    along = np.where(c["wt"] > .5, c["ts"], s); body = is_("body"); gr, gv = leather(P, 8.0); g2, _ = leather(P, 15.0); crease = np.abs(fbm(P, 1.7, 4, 60) - .5); crease = np.exp(-(crease / .012) ** 2)
+    # couro liso de flor inteira: poros, vincos finos e brilho irregular
+    k.put(1.0, 1, lum=.90 + .10 * gr + .16 * (cloud - .5) - .06 * crease, rough=.40 + .16 * (1 - gr) + .16 * (cloud - .5), sheen=0, height=.008 * gr + .003 * g2 - .010 * crease)
+    if body.any():
+        side = np.where(c["comp"] == 5, mix((P[:, 0] - 1.9) * .9, nx + .06, ss(-.9, .0, s)), nx + .06); palm_ = ss(.03, -.03, side) * (1 - low); y, z = P[:, 1], P[:, 2]; hand_ = c["comp"] == 5
+        k.put(palm_, 2, lum=.90 + .12 * g2 + .14 * (cloud - .5), rough=.74, height=-.004 * gr)
+        # reforco costurado na base da palma e entre o polegar e o indicador
+        pr = rect(y + .9 + .25 * (z - 2), z - 2.35, 1.9, 1.25, .6); on = hand_ & (nx < -.3) & (wrist < .44); m = ss(.03, -.03, pr) * on; k.put(m, 3, lum=1.05 + .2 * (g2 - .5), rough=.62, height=.022); seam(k, np.where(on, pr + .16, 9), np.arctan2(z - 2.35, y + .9) * 1.7, sides=(0,), gap=0)
+        # perfuracao nas costas dos dedos e no painel da mao
+        a, b = np.where(c["comp"] < 5, lat, y) * 4.2, np.where(c["comp"] < 5, along, z) * 4.2; r_ = np.round(b / .866); a2 = a - .5 * (r_ % 2); dot = np.hypot(a2 - np.round(a2), b - r_ * .866)
+        onf = (c["comp"] < 5) & (nx > .45); onb = hand_ & (nx > .3) & (z > 1.05) & (z < 3.0) & (np.abs(y) < 1.9 - .25 * (z - 1)); joint = np.ones(N, F); idx = np.minimum(c["comp"], 3); La = np.array([l[0] for l in LEN], F)[idx]; Lb = np.array([l[1] for l in LEN], F)[idx]
+        zone = np.where(onf, ss(.30, .42, np.abs(s - La)) * ss(.30, .42, np.abs(s - La - Lb)) * ss(.62, .52, np.abs(lat)), 1.0) * (onf | onb); m = ss(.24, .17, dot) * zone; k.put(m, 3, lum=.30, rough=.9, height=-.030); k.put(ss(.34, .24, dot) * (1 - m) * zone, height=.006)
+        if onb.any(): e = np.maximum(np.maximum(1.05 - z, z - 3.0), np.abs(y) - (1.9 - .25 * (z - 1))); seam(k, np.where(hand_ & (nx > .3) & (wrist < .44), e - .12, 9), y + z, sides=(1,))
+        tl = np.array([sum(LEN[i]) for i in range(4)] + [5.6, 99, 99], F)[c["comp"]]; sd = np.where(wrist < .44, side * np.where(c["comp"] < 5, .95, 1.4), 9); seam(k, sd, along, thread=False); seam(k, np.where((along < tl - .35) & (np.abs(c["wt"] - .5) > .12), sd, 9), along, depth=0)
+        # almofadas rigidas nos dedos
+        pad = pads(P, 1.0); m = ss(.42, .52, pad); k.flat(m); k.put(m, 3, lum=1.1, rough=.30 + .10 * fine, height=.035 * ss(.45, .95, pad)); k.put(np.exp(-((pad - .47) / .07) ** 2), height=-.025, ao=.7)
+        k.put(1.0, height=wrinkles(c, .045) * (1 - m)); f = folds(c, 1.0); k.put(1.0, height=.040 * f * (1 - m)); k.mul("lum", 1 - .12 * f * (nx > 0)); k.mul("ao", 1 - .35 * np.clip(1 - f, 0, 1) * (f > .02) * (nx > 0)); k.mul("rough", 1 - .12 * np.clip(f, 0, 1))
+        # cano acolchoado: gomos, vivo na borda e forro
+        zc = qf[:, 2]; cd = cuff(P, FLARE_M)[0]; k.mul("height", 1 - low); k.put(low, 1, lum=.90 + .10 * gr + .14 * (cloud - .5), rough=.44 + .14 * (1 - gr), height=wrinkles(c, .03) + .008 * gr)
+        gm = (zc - 3.35) / .78; q_ = np.abs(gm - np.round(gm)); inq = low * ss(3.0, 3.05, zc) * ss(6.42, 6.38, zc); k.put(inq, height=.055 * np.sqrt(np.clip(q_ * 2, 0, 1)), lum=.92 + .10 * gr); seam(k, np.where(inq > .5, (gm - np.round(gm)) * .78, 9), ang * 3.9, sides=(0,), gap=0, depth=.02)
+        k.put(low * ss(6.72, 6.76, zc), 2, lum=.95 + .1 * gr, rough=.5); seam(k, np.where(low > .5, zc - 6.66, 9), ang * 4, sides=(-1,)); k.put(low * ((cd < -.2) & (zc > 2)), 3, lum=.8, rough=.95, sheen=.35, height=-.008 * gr); set_in(k, c)
+    ar = is_("armor")
+    if ar.any():
+        y, z = P[:, 1], P[:, 2]; k.flat(1. * ar); weave = np.sign(np.sin((y + z) * 21) * np.sin((y - z) * 21)); k.put(1. * ar, 3, lum=1.0 + .16 * weave, rough=.24 + .06 * weave + .10 * (cloud - .5), sheen=0, height=0, wear=0)
+        kn = np.min([rect(la, sx + .22, .50, .50, .20) for la, sx, o in knuckles(P)], 0); k.put(ss(.03, -.03, kn) * ar, 1, lum=1.0, rough=.26, height=.004); k.put(np.exp(-(kn / .04) ** 2) * ar, height=-.03, ao=.6)
+        v = slots(P); k.put(ss(.0, -.06, v) * ar, 3, lum=.35, rough=.8); k.put(np.exp(-((v - .06) / .035) ** 2) * ar, 2, lum=1.1, height=.01)
+        sc = fbm(P * np.array([1, 7, 1], F), 1.6, 3, 90); k.put(ar * ss(.66, .74, sc) * .5, rough=.55, height=-.004)
+    st = is_("strap")
+    if st.any(): z = qf[:, 2] - 2.05; a = ang * 2.5; k.flat(1. * st); k.put(1. * st, 2, lum=.92 + .14 * gr, rough=.50 - .1 * gr, height=.008 * gr); seam(k, np.where(st, np.abs(z) - .48, 9), a, sides=(0,), gap=0)
+    bk = is_("buckle")
+    if bk.any(): br = noise(P * np.array([3, 3, 40], F), 1.0); k.flat(1. * bk); k.put(1. * bk, 4, lum=.92 + .12 * br, rough=.24 + .12 * br, metal=1, sheen=0, wear=0, height=.001 * br)
+    convex(k, c, .75, .45); k.v["wear"] = k.v["wear"] * (1 - .9 * bk) * (1 - .55 * ar); return k.v
+
+
+def wraps_surface(c):
+    P, Z, n, s, lat = c["P"], c["Z"], c["n"], c["s"], c["lat"]; N = len(P); k = Skin(N); body = Z == 0; tail = Z == 1
+    cloud = fbm(P, 1.2, 4); fine = noise(P, 34.0); nx = n[:, 0]; qf = c["qf"]; ang = np.arctan2(qf[:, 1], qf[:, 0]); c["wrist"] = c["W"][:, 1] + .6 * c["W"][:, 2]; along = np.where(c["wt"] > .5, c["ts"], s)
+    # luva fina de malha por baixo, visivel na ponta dos dedos
+    u, v = along * 11, lat * 11; knit = ss(.05, .6, np.abs(np.sin(np.pi * u)) * np.abs(np.sin(np.pi * (v + .5 * np.floor(u))))); k.put(1.0, 3, lum=1.25 + .5 * knit, rough=.86, sheen=.45, height=.012 * knit); k.put(1.0, height=folds(c, .03))
+    # voltas nos dedos e no polegar: espiral com sobreposicao
+    H, top, ub, hw = bands(P); hole = body & (c["comp"] >= 5) & (top < 0); along = np.where(hole, c["ts"], along); fi = (c["comp"] < 5) | hole; pitch = .80; end = np.array([l[0] + l[1] * .80 for l in LEN] + [3.75, 99, 99], F)[c["comp"]]; w = along + .16 * np.sin(np.arctan2(lat, nx) + c["comp"] * 1.3) + .03 * np.sin(lat * 6 + c["comp"]); i_ = np.floor(w / pitch); fr = w / pitch - i_; onf = fi & (w < np.floor(end / pitch) * pitch)
+    onb = (top >= 0) & body & ~(fi & (H < .03)); onf = onf & body & ~onb
+    across = np.where(onb, ub, (fr - .5) * pitch * 1.25); half = np.where(onb, hw, .5 * pitch * 1.25); bid = np.where(onb, top + 40, i_ + c["comp"] * 11); on = (onb | onf | tail) * 1.0
+    sel = np.array([w_[0] == "h" for w_ in WRAP] + [False])[np.where(onb, top, -1)]; run = np.where(onb & sel, np.arctan2(P[:, 1], P[:, 0] - 1.8) * 3.0, ang * 2.9); run = np.where(onf, np.arctan2(lat, nx * .9) * .95, run)
+    if tail.any(): zt = qf[:, 2] - 1.62 + .10 * ang * 2.5; across = np.where(tail, zt, across); half = np.where(tail, .88, half); run = np.where(tail, ang * 2.5, run); bid = np.where(tail, 77, bid)
+    rnd = _hash(bid); thr = (np.abs(np.sin(across * 46)) * .55 + np.abs(np.sin(run * 30 + rnd * 9)) * .45); slub = noise(np.stack([across * 13, run * .8, rnd * 50], 1).astype(F), 1.0); edge = half - np.abs(across); pull = fbm(np.stack([across * 1.4, run * .5, rnd * 30], 1).astype(F), 1.0, 3)
+    k.flat(on); crumple = np.cos(across * 2 * np.pi / .42 + 3 * pull * 2) * ss(.45, .65, pull)
+    k.put(on, 1, lum=.82 + .15 * thr + .10 * (rnd - .5) + .08 * (slub - .5) + .16 * (cloud - .5), rough=.88, sheen=.75, metal=0, height=.010 * thr + .012 * (slub - .5) + .020 * crumple + (.035 * (1 - fr) * onf))
+    # ourela: borda dobrada com um fio de contraste, sombra da volta de cima
+    hem = on * ss(.21, .17, edge) * ss(.03, .06, edge); k.put(hem, 1, lum=1.02 + .14 * thr + .10 * np.cos(run * 34), rough=.8, height=.014); k.put(on * np.exp(-((edge - .24) / .03) ** 2), height=-.014, ao=.85); k.put(on * ss(.035, .0, edge), height=-.03, ao=.6, lum=.72)
+    if body.any():
+        e2 = np.full(N, 9., F); q = qf                    # sombra que a borda de cada volta faz na que esta embaixo
+        for i, (sp, d, o, w_) in enumerate(WRAP):
+            d = np.array(d, F); x = P if sp == "h" else q; vv = np.abs(x @ (d / np.linalg.norm(d)) - o) - w_; m = (top < i) & (vv > 0) & (sp == "w" or True); e2 = np.where(m & onb, np.minimum(e2, vv), e2)
+        k.mul("ao", 1 - .62 * np.exp(-e2 / .13)); k.mul("ao", 1 - .6 * onf * np.exp(-(1 - fr) * pitch / .09)); zc = qf[:, 2]; cd = cuff(P, FLARE)[0]; k.put(((cd < -.16) & (zc > 2.2) & body) * 1.0, 3, lum=.9, rough=.95, sheen=.3)
+        # nos: tecido mais gasto e puido
+        kn = np.max([np.exp(-(la / .6) ** 2 - ((s_ + .2) / .7) ** 2) * (o > .4) for la, s_, o in knuckles(P)], 0); k.put(on * ss(.35, .9, kn * (.6 + .8 * slub)) * .45, wear=1.0)
+    if tail.any(): a = ang * 2.5; r = rect(a - .35, across, 1.75, .88, .12); seam(k, np.where(tail, r + .22, 9), a + across, sides=(0,), gap=0); hk = ss(.03, -.03, rect(a + .55, across, .55, .50, .10)) * tail; k.put(hk, 3, lum=1.1 + .5 * (np.sin(a * 60) * np.sin(across * 60) > .2), rough=.8, sheen=.1, height=.02)
+    convex(k, c, .55, .5); return k.v
+
+
+def _hash(i): return ((np.sin(np.asarray(i, np.float64) * 127.1 + 3.7) * 43758.5453) % 1).astype(F)
+
+
+SURFACE = {"sport": sport_surface, "moto": moto_surface, "wraps": wraps_surface}

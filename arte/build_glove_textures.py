@@ -22,8 +22,8 @@ def build(gid, pool):
     s = 120000; R = [np.concatenate(x) for x in zip(*pool.map(chunk, [(gid, P[i:i+s], N[i:i+s], Zu[i:i+s]) for i in range(0, len(P), s)]))]
     def im(v, d): a = np.full(Z.shape, d, F); a[used] = v; return a
     lum, m1, m2, wear, rough, metal, sheen, H, ao = R; d = os.path.join(ASSETS, "gloves", gid); q = lambda x, n: np.round(np.clip(x, 0, 1) * n) / n
-    nm = relief(im(H, 0), m["P"], used); jobs = [(os.path.join(d, "color.png"), np.stack([im(q(lum * .5, 160), .5), im(q(m1, 15), 0), im(q(m2, 15), 0), im(q(wear, 40), 0)], -1)),
-        (os.path.join(d, "material.png"), np.stack([im(q(ao, 85), 1), im(q(rough, 64), .7), im(q(metal, 15), 0), im(q(sheen, 15), 0)], -1)), (os.path.join(d, "normal.png"), np.round((nm * .5 + .5) * 127.5) / 127.5)]
+    nm = relief(im(H, 0), m["P"], used); jobs = [(os.path.join(d, "color.png"), np.stack([im(q(lum * .5, 100), .5), im(q(m1, 15), 0), im(q(m2, 15), 0), im(q(wear, 40), 0)], -1)),
+        (os.path.join(d, "material.png"), np.stack([im(q(ao, 50), 1), im(q(rough, 40), .7), im(q(metal, 15), 0), im(q(sheen, 15), 0)], -1)), (os.path.join(d, "normal.png"), np.round((nm * .5 + .5) * 63.75) / 63.75)]
     print(gid, [round(x / 1e6, 2) for x in pool.map(png, *zip(*jobs))], "MB %.0fs" % (time.time() - t))
 
 
